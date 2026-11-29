@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+.env
+# Local cache when AA_CACHE_DIR points inside the repo.
+.cache/
+# Analysis reports generated while testing the skills.
+reports/
