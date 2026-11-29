@@ -44,9 +44,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/aa.py" portfolio <file.csv> [--income AMO
 ```
 
 Run the command exactly as shown and on its own, with no `;`, `&&`, `||`, pipes,
-redirection or `echo`: the plugin allows only this plain command. If it fails
-because `python3` does not exist (common on Windows), run the same command
-with `python`. Errors come back as JSON with an `error` key.
+redirection or `echo`: the plugin allows only this plain command. On Windows, use `python` instead of `python3` from the first try: there
+`python3` is usually a Microsoft Store shortcut that only prints "Python was
+not found". On other systems, if `python3` does not exist, run the same
+command with `python`. Errors come back as JSON with an `error` key.
 
 Exit code 4 means the CSV is invalid:
 show the message and the expected format. Rows that failed are listed in
