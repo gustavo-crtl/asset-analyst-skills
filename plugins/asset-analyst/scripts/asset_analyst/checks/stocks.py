@@ -24,9 +24,12 @@ def _pe_check(fundamentals: dict, market: dict, source: str) -> Check:
                  "compare with companies of the same sector")
 
 
-def _pb_check(pb: float | None, source: str) -> Check:
+def _pb_check(pb: float | None, source: str, book_value: float | None = None) -> Check:
     good, neutral = limits.STOCK["pb_max"]
     rule = f"P/VP: good <= {good}, neutral <= {neutral}"
+    if pb is None and book_value is not None and book_value < 0:
+        return Check(VALUATION, "price_to_book", None, NOT_AVAILABLE, rule, source,
+                     "negative book value (liabilities above assets): P/VP does not apply")
     if pb is not None and pb > limits.STOCK["pb_implausible"]:
         return Check(VALUATION, "price_to_book", pb, NOT_AVAILABLE, rule, source,
                      "implausible value: the source likely mixed the currencies of price and book value")
@@ -65,7 +68,7 @@ def stock_checks(fundamentals: dict, dividends: dict, region: str, fundamentals_
     source = fundamentals_source
     checks = [_pe_check(fundamentals, market, source)]
 
-    checks.append(_pb_check(fundamentals.get("priceToBook"), source))
+    checks.append(_pb_check(fundamentals.get("priceToBook"), source, fundamentals.get("bookValue")))
 
     for criterion, field, key in (("return_on_equity", "returnOnEquity", "roe"), ("net_margin", "profitMargins", "net_margin")):
         value = fundamentals.get(field)

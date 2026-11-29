@@ -197,7 +197,7 @@ def build_report(holdings: list[Holding], sources, analyze, monthly_income_targe
         },
         "weighted_volatility": _weighted_volatility(positions),
         "points_of_attention": [
-            {"ticker": position["ticker"], "criteria": position["attention"]}
+            {"ticker": position["ticker"], "criteria": position["attention"], "details": position["attention_details"]}
             for position in positions if position.get("attention")
         ],
         "usd_brl": fx,
@@ -274,6 +274,13 @@ def _position(holding: Holding, analysis: dict, rate: float | None) -> dict:
         "monthly_payment_basis": dividends.get("monthly_payment_basis"),
         "scores": {name: item["score"] for name, item in (analysis.get("scores") or {}).items()},
         "attention": [check["criterion"] for check in analysis.get("checks") or [] if check["status"] == "attention"],
+        # The reason travels with each criterion: "price_earnings" alone could
+        # mean a high P/L or a loss, and the answer must not guess which.
+        "attention_details": [
+            {key: check.get(key) for key in ("criterion", "value", "rule", "note")}
+            for check in analysis.get("checks") or [] if check["status"] == "attention"
+        ],
+        "fx_to_brl": rate,
     }
     if holding.average_price and price:
         position["average_price"] = holding.average_price
@@ -328,11 +335,14 @@ def income_goal(target: float, current: float, portfolio_yield: float | None, po
     }
     for position in positions:
         payment = position.get("monthly_payment_estimate")
+        rate = position.get("fx_to_brl") if position.get("currency") != "BRL" else 1.0
         # magic_number is set only for assets that paid in 10+ of the last 12 months.
-        if position.get("magic_number") and position.get("price") and position.get("currency") == "BRL" and payment:
-            shares = indicators.shares_for_income(target, payment)
+        if position.get("magic_number") and position.get("price") and payment and rate:
+            # A US$ payer (TFLO) counts too: its payment is converted to BRL first.
+            shares = indicators.shares_for_income(target, payment * rate)
             goal["by_monthly_payer"].append({
-                "ticker": position["ticker"], "shares_needed": shares, "capital_brl": shares * position["price"],
-                "monthly_payment_used": payment, "basis": position.get("monthly_payment_basis"),
+                "ticker": position["ticker"], "shares_needed": shares, "capital_brl": shares * position["price"] * rate,
+                "monthly_payment_used": payment, "currency": position.get("currency"),
+                "monthly_payment_brl": payment * rate, "basis": position.get("monthly_payment_basis"),
             })
     return goal

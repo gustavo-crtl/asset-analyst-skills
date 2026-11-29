@@ -166,3 +166,23 @@ def test_portfolio_without_rate_keeps_local_value():
     assert position["value_brl"] is None
     assert "EUR" in position["warning"]
     assert any("EUR holdings stay unconverted" in error["message"] for error in report["errors"])
+
+
+def test_portfolio_attention_carries_the_reason(sources):
+    report = build_report(parse_csv("ticker,quantity\nANT,3\n"), sources, service.analyze)
+    point = report["points_of_attention"][0]
+    detail = next(item for item in point["details"] if item["criterion"] == "price_earnings")
+    assert "loss" in detail["note"]
+
+
+def test_income_goal_converts_foreign_monthly_payer():
+    from asset_analyst.portfolio import income_goal
+    position = {"ticker": "TFLO", "magic_number": 295, "price": 50.0, "currency": "USD",
+                "monthly_payment_estimate": 0.17, "fx_to_brl": 5.5, "monthly_payment_basis": "last monthly payment"}
+    payer = income_goal(1000, 0, None, [position])["by_monthly_payer"][0]
+    assert payer["shares_needed"] == 1070  # 1000 / (0.17 x 5.5), rounded up
+    assert payer["capital_brl"] == pytest.approx(1070 * 50.0 * 5.5)
+
+
+def test_negative_book_value_note(ant):
+    assert "negative book value" in by_name(ant["checks"])["price_to_book"]["note"]

@@ -65,9 +65,12 @@ show the message and the expected format. Rows that failed are listed in
 6. Weighted volatility, explaining that it ignores correlation and so is an upper bound.
 7. With `--income`: progress toward the target, the monthly gap, the capital
    needed at the current portfolio yield, and for each monthly payer the shares
-   and capital that alone would pay the target (with the basis used).
+   and capital that alone would pay the target (with the basis used). Payers in
+   another currency (`currency` not BRL) are converted with today's rate; say so.
 8. Up to five points of attention across the portfolio (from `points_of_attention`),
-   explained in plain words. Suggest `/asset-analyst:analyze <TICKER>` for any of them.
+   explained in plain words from each item of `details` (`value`, `rule` and
+   `note`). Never guess a reason the JSON does not give: `price_earnings` in
+   attention can mean a high P/L or a loss, and the `note` says which. Suggest `/asset-analyst:analyze <TICKER>` for any of them.
 
 Offer to save the review as `asset-reports/portfolio-<YYYY-MM-DD>.md`; save it
 only if the user agrees. End with the data date, the sources and the disclaimer.
