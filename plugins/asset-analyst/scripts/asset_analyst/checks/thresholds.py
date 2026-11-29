@@ -66,7 +66,7 @@ ETF = {
 
 # ---- Price behaviour (all types) ----------------------------------------------
 RISK = {
-    "volatility_max": {"default": (0.30, 0.45), "fii": (0.15, 0.25), "etf": (0.20, 0.30), "crypto": (0.60, 0.90)},
+    "volatility_max": {"default": (0.30, 0.45), "fii": (0.15, 0.25), "etf": (0.20, 0.30), "bond_etf": (0.06, 0.12), "crypto": (0.60, 0.90)},
     "drawdown_from_high_min": {"default": (-0.15, -0.30), "crypto": (-0.30, -0.60)},
     "rsi_overbought": 70,
     "rsi_oversold": 30,

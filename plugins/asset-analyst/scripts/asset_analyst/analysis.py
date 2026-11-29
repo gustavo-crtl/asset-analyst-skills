@@ -49,6 +49,12 @@ CONTEXT_TOPICS = {
         "dividend withholding tax of the company's country and how a Brazilian investor can buy it (BDR, ADR or foreign broker)",
     ],
     kinds.US_ETF: ["benchmark index and top holdings", "dividend withholding for non-US investors"],
+    # Replaces the US_ETF list when the ETF holds bonds (TFLO, BND, TLT).
+    "bond_etf": [
+        "duration (sensitivity to interest rates) and credit quality of the holdings",
+        "current yield of comparable US Treasury bills or bonds",
+        "dividend withholding for non-US investors",
+    ],
     kinds.CRYPTO: ["regulatory and security news", "protocol events (upgrades, unlocks, halvings)"],
 }
 
@@ -63,7 +69,7 @@ STOCK_KINDS = (kinds.BR_STOCK, kinds.US_STOCK, kinds.INTL_STOCK, kinds.BDR)
 
 def _sources(bundle: dict) -> list[dict[str, str]]:
     found = []
-    for key in ("market", "fundamentals", "underlying", "fii_report", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi"):
+    for key in ("market", "fundamentals", "underlying", "fii_report", "b3_dividends", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi"):
         part = bundle.get(key)
         if isinstance(part, dict) and part.get("source"):
             date = part.get("as_of") or part.get("price_time") or part.get("date")
@@ -118,7 +124,11 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         key = "br_avg_traded_value" if kind == kinds.BR_ETF else "us_avg_traded_value"
         currency = "R$" if kind == kinds.BR_ETF else (market.get("currency") or "US$")
         checks.append(liquidity_check(technical, *limits.ETF[key], currency, price_source))
-        checks += price_checks(technical, "etf", price_source)
+        bond = is_bond_fund(fundamentals)
+        checks += price_checks(technical, "bond_etf" if bond else "etf", price_source)
+        if bond:
+            profile = {"fixed_income": True, "category": fundamentals.get("category")}
+            _bond_trend_is_info(checks)
     elif is_crypto:
         checks += crypto_checks(bundle.get("crypto_market"))
         checks += price_checks(technical, "crypto", price_source)
@@ -127,7 +137,12 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         profile = {"adr_of": "Brazil", "b3_ticker": bundle["adr"].get("b3_ticker")}
 
     warnings = list(bundle.get("warnings", []))
-    topics = list(CONTEXT_TOPICS.get(kind, []))
+    topics = list(CONTEXT_TOPICS["bond_etf"] if profile.get("fixed_income") else CONTEXT_TOPICS.get(kind, []))
+    if bundle.get("b3_dividends"):
+        dividends["b3"] = indicators.b3_dividends(bundle["b3_dividends"], technical["last_date"], dividends.get("total_12m"))
+        warnings += _b3_warnings(dividends["b3"])
+        if dividends["b3"].get("jcp_share_12m"):
+            topics.append("current income tax withheld on JCP (juros sobre capital próprio)")
     listing = _listing(prices)
     if listing["recent"]:
         warnings.append(
@@ -181,3 +196,34 @@ def _to_usd(bundle: dict, currency: str | None) -> tuple[float | None, str]:
         return None, ""
     factor = local["value"] / usd["value"]
     return factor, f"converted from {currency} to US$ at {factor:.4g}"
+
+
+# Yahoo fund categories of bond ETFs ("Ultrashort Bond", "Long Government"...).
+BOND_CATEGORY_WORDS = ("bond", "government", "treasury", "muni", "bank loan", "inflation", "money market")
+
+
+def is_bond_fund(fundamentals: dict) -> bool:
+    category = (fundamentals.get("category") or "").lower()
+    return any(word in category for word in BOND_CATEGORY_WORDS)
+
+
+def _bond_trend_is_info(checks: list) -> None:
+    """A bond ETF's price rises between payouts and drops on each one, so the
+    200-day average says little; it stays as information, without a score."""
+    for check in checks:
+        if check.criterion == "price_above_sma200" and check.value is not None:
+            check.status = "info"
+            check.note = "bond fund: the price moves with interest rates and payouts, not a trend"
+
+
+def _b3_warnings(b3: dict) -> list[str]:
+    warnings = []
+    if b3.get("matches_yahoo") is False:
+        warnings.append(
+            f"12-month dividends differ by {b3['yahoo_gap']:+.1%} between Yahoo and the B3 list "
+            "(a payment near the edge of the window, or one source missing a payment)"
+        )
+    if b3.get("amortization_12m"):
+        warnings.append("the fund paid amortization (return of capital) in the last 12 months; it is not counted as income")
+    return warnings
+

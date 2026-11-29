@@ -209,3 +209,58 @@ def magic_number(price: float | None, monthly_payment: float | None) -> int | No
 def shares_for_income(monthly_income: float, last_amount: float) -> int:
     """Shares needed for a target monthly income at the last monthly payment."""
     return math.ceil(monthly_income / last_amount)
+
+
+# Above this gap between Yahoo's and the B3's 12-month totals the report warns.
+B3_CROSS_CHECK_TOLERANCE = 0.05
+
+
+def b3_dividends(b3: dict, last_date: str | None, yahoo_total_12m: float | None) -> dict[str, Any]:
+    """Payments of the last 12 months by type, payments already announced, and
+    a cross-check of Yahoo's 12-month total against the official B3 list.
+
+    B3 amounts are gross and in shares of the time; Yahoo divides past
+    payments by later bonus shares and splits, so the B3 amounts are adjusted
+    the same way before comparing. Windows use the record date (data com).
+    """
+    if not last_date:
+        return {}
+    end = _date(last_date)
+    one_year = end - dt.timedelta(days=365)
+    share_events = b3.get("share_events") or []
+
+    def adjusted(event: dict) -> float:
+        amount = event["amount"]
+        for share_event in share_events:
+            if share_event["record_date"] > event["record_date"]:
+                amount /= share_event["multiplier"]
+        return amount
+
+    events = b3.get("events") or []
+    trailing = [event for event in events if one_year < _date(event["record_date"]) <= end
+                and event["type"] != "amortization"]
+    by_type: dict[str, float] = {}
+    for event in trailing:
+        by_type[event["type"]] = by_type.get(event["type"], 0) + adjusted(event)
+    total = sum(by_type.values())
+    announced = [
+        {key: event[key] for key in ("record_date", "payment_date", "amount", "type")}
+        for event in events
+        if event.get("payment_date") and _date(event["payment_date"]) > end
+    ]
+    result: dict[str, Any] = {
+        "total_12m": total,
+        "by_type_12m": by_type,
+        "jcp_share_12m": by_type.get("jcp", 0) / total if total else None,
+        "amortization_12m": sum(event["amount"] for event in events
+                                if event["type"] == "amortization" and one_year < _date(event["record_date"]) <= end),
+        "announced": announced,
+        "announced_total": sum(event["amount"] for event in announced),
+        "share_events": share_events,
+        "amounts": "gross (before any income tax withheld)",
+    }
+    if yahoo_total_12m and total:
+        gap = yahoo_total_12m / total - 1
+        result["yahoo_gap"] = gap
+        result["matches_yahoo"] = abs(gap) <= B3_CROSS_CHECK_TOLERANCE
+    return result

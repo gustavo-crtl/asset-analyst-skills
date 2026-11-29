@@ -13,6 +13,7 @@ from typing import Any
 from . import classify as kinds
 from .cache import Cache, CachedFetcher
 from .net import HttpClient, SourceError
+from .sources.b3 import B3Client
 from .sources.bcb import BcbClient
 from .sources.brapi import BrapiClient
 from .sources.coingecko import CoinGeckoClient
@@ -42,6 +43,7 @@ class Sources:
     bcb: BcbClient
     coingecko: CoinGeckoClient
     brapi: BrapiClient
+    b3: B3Client
 
 
 def build_sources(http=None, cache: Cache | None = None, today: dt.date | None = None) -> Sources:
@@ -52,6 +54,7 @@ def build_sources(http=None, cache: Cache | None = None, today: dt.date | None =
         bcb=BcbClient(fetcher, today),
         coingecko=CoinGeckoClient(fetcher),
         brapi=BrapiClient(fetcher),
+        b3=B3Client(fetcher),
     )
 
 
@@ -89,8 +92,11 @@ def fetch(ticker: str, sources: Sources) -> dict[str, Any]:
     if found.asset_type != kinds.CRYPTO:
         optional("fundamentals", lambda: _pick(sources.yahoo.summary(found.yahoo_symbol)))
 
+    if found.asset_type == kinds.BR_STOCK:
+        optional("b3_dividends", lambda: sources.b3.stock_dividends(found.ticker))
     if found.asset_type == kinds.FII:
         optional("fii_report", lambda: sources.cvm.report(found.ticker))
+        optional("b3_dividends", lambda: sources.b3.fii_dividends(found.ticker))
         # Yahoo has no name for most FIIs; the CVM filing does.
         if not found.name and bundle.get("fii_report"):
             bundle["classification"]["name"] = bundle["fii_report"]["name"]

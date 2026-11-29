@@ -12,7 +12,7 @@ Language models are good at explaining finance and bad at remembering prices. Re
 
 This plugin splits the work:
 
-- **Python does the numbers.** Scripts fetch data from Yahoo Finance, the CVM, the Banco Central and CoinGecko, compute every indicator, and rate each one against an explicit rule.
+- **Python does the numbers.** Scripts fetch data from Yahoo Finance, the B3, the CVM, the Banco Central and CoinGecko, compute every indicator, and rate each one against an explicit rule.
 - **Claude does the words.** Skills and agents read that JSON and explain it, search the web only for qualitative context (news, management reports, tax rules) and cite every link.
 
 No API keys, no brokerage account and no Python packages are needed: only Python 3.10+.
@@ -34,11 +34,12 @@ Skills answer in the language of your request. Claude also picks them automatica
 
 | Type | Example | What is checked |
 |------|---------|-----------------|
-| B3 stock | `PETR4`, `TAEE11` (units) | P/L, P/VP, ROE, net margin, net debt/EBITDA, growth, dividend yield and growth, payout, liquidity |
+| B3 stock | `PETR4`, `TAEE11` (units) | P/L, P/VP, ROE, net margin, net debt/EBITDA, growth, dividend yield and growth, payout, liquidity; dividends vs JCP and announced payments from the B3 |
 | FII | `MXRF11`, `HGLG11` | Price over the **official NAV (CVM)**, yield vs the CDI, regularity, holders, net assets, administration fee, type (paper, brick, fund of funds, hybrid) from what the fund holds |
 | B3 ETF | `BOVA11`, `IVVB11` | Liquidity, volatility, trend; fee from the manager's site |
 | BDR | `AAPL34` | Ratios of the origin company (found automatically: AAPL34 → AAPL), BDR liquidity and dividends in reais, exchange rate |
-| US stock / ETF | `AAPL`, `SCHD` | Stock ratios, or expense ratio and assets for ETFs |
+| US stock / ETF | `AAPL`, `SCHD`, `TFLO` | Stock ratios, or expense ratio and assets for ETFs; bond ETFs (TFLO) get a lower volatility range and no trend score |
+| Stock on another exchange | `SAP.DE`, `7203.T` | Stock ratios with their own ranges, liquidity converted to US$ |
 | Crypto | `BTC`, `ETH` | Market cap rank, distance from the all-time high, volatility |
 
 Every type also gets price checks: 12-month volatility, distance from the 52-week high, trend against the 200-day average and RSI (informative).
@@ -51,7 +52,7 @@ Every type also gets price checks: 12-month volatility, distance from the 52-wee
         ▼
 aa.py analyze MXRF11 --out asset-reports/data/MXRF11-<date>.json
   ├─ classify   ticker → type (CVM FII list first, then suffix, then Yahoo)
-  ├─ sources    Yahoo Finance · CVM monthly FII report · Banco Central SGS · CoinGecko
+  ├─ sources    Yahoo Finance · B3 · CVM monthly FII report · Banco Central SGS · CoinGecko
   ├─ indicators returns, moving averages, RSI, volatility, drawdown, dividends
   └─ checks     value · status (good / neutral / attention) · rule · source
         │
@@ -69,13 +70,16 @@ Scores go from 0 to 10 **per category** (valuation, profitability, debt, growth,
 | Source | Used for |
 |--------|----------|
 | [Yahoo Finance](https://finance.yahoo.com) (public endpoints) | Prices, two years of history, dividends, company ratios, ETF data |
+| [B3, listed companies](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm) (public endpoints) | Official cash payments of the last 12 months by type (dividend, JCP, FII income, amortization), record date, payments announced but not yet paid, bonus shares and splits; also a cross-check of Yahoo's 12-month total |
 | [CVM open data](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) | Official monthly FII reports: NAV per share, holders, fees, holdings |
 | [Banco Central do Brasil, SGS](https://www3.bcb.gov.br/sgspub) | Selic target (432), CDI (4389), IPCA (433, 13522), USD/BRL (10813) |
 | [CoinGecko](https://www.coingecko.com) | Crypto in reais, market cap rank, all-time high |
 | [brapi.dev](https://brapi.dev) | Optional backup for B3 prices, only with your own `BRAPI_TOKEN` |
 | Web search (by the context agent) | News, material facts, FII management reports, ETF fees, tax rules, always linked |
 
-Some data problems are handled on purpose: dividend yield is computed from the payment history (Yahoo mixes percent and fraction), FII P/VP uses the CVM's NAV (Yahoo's book value can be years old), BDR ratios use the origin company (Yahoo mixes reais and dollars), and irregular payers use the 12-month average in income math (a bank's small monthly JCP would otherwise look like its whole dividend).
+Some data problems are handled on purpose: dividend yield is computed from the payment history (Yahoo mixes percent and fraction), FII P/VP uses the CVM's NAV (Yahoo's book value can be years old), BDR ratios use the origin company (Yahoo mixes reais and dollars), and irregular payers use the 12-month average in income math (a bank's small monthly JCP would otherwise look like its whole dividend). Yahoo's 12-month dividends are checked against the B3 list, after adjusting for bonus shares and splits; a gap above 5% becomes a warning.
+
+To check a number by hand, compare with an independent site such as Investidor10 or Status Invest. They are not used by the scripts: they have no public API, and reading their pages automatically would be fragile and could break their terms of use. Google Finance has no API either.
 
 ### Reference ranges
 
@@ -192,7 +196,7 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 162 tests, no network
+.venv/Scripts/python -m pytest -q               # 179 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 claude plugin validate .                        # check the marketplace and plugin manifests
@@ -202,6 +206,7 @@ claude plugin validate .                        # check the marketplace and plug
 
 - Yahoo Finance endpoints are public but unofficial and may change. B3 company fundamentals there are trailing 12 months and sometimes incomplete.
 - CVM FII reports are monthly and arrive about 45 days after the month ends.
+- The B3 endpoints are public but undocumented, and cover only about the last 12 months; Yahoo stays the source of the 24-month history and of dividend growth. B3 amounts are gross: the income tax withheld on JCP is a topic the context agent confirms, not a fixed rate in the code.
 - Vacancy, tenants and defaults of FIIs are not in any free API: the context agent looks them up in management reports and marks them as qualitative.
 - B3 ETF fees are not published by the data sources; the context agent looks them up.
 - Balance-sheet data from the CVM (DFP/ITR) is not used yet.
@@ -252,6 +257,7 @@ As respostas saem no idioma da pergunta.
 - **FII:** o P/VP usa o valor patrimonial **oficial da CVM**; o DY é comparado a **0,85 × CDI** (o ponto de equilíbrio com o CDI depois do IR de 15%); o tipo (papel, tijolo, FoF ou híbrido) sai da carteira do fundo, não do segmento declarado.
 - **BDR:** os indicadores são da empresa de origem (AAPL34 → AAPL), e a liquidez e os proventos ficam em reais.
 - **Ações de fora do Brasil:** ações de outras bolsas (`SAP.DE`, `7203.T`) usam faixas próprias e, na carteira, são convertidas para reais. ADRs de empresas brasileiras (PBR, VALE) indicam o ticker da B3. Ações com menos de 60 pregões (IPO recente) não recebem nota de risco de preço.
+- **Proventos da B3:** a lista oficial separa dividendo de JCP, mostra os pagamentos já anunciados e confere o total de 12 meses do Yahoo (com ajuste de bonificações e desdobramentos). Para conferir à mão, use um site como o Investidor10: ele não entra no código, por não ter API pública.
 - **Magic Number e meta de renda:** usa o último provento quando os pagamentos são regulares e a média de 12 meses quando não são (um banco que paga JCP mensal pequeno e extras grandes enganaria a conta).
 - **IR:** as regras não ficam fixas no código. Quando você escreve em português, o agente de contexto confirma os temas em fontes oficiais e cita o link.
 

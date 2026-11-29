@@ -29,7 +29,10 @@ with `python`. Errors come back as JSON with an `error` key.
 The JSON has `summary` (yield_12m, total_12m, months_paid_12m, growth_12m,
 variation_coefficient, monthly_payment_estimate and its basis, magic_number),
 `by_month` (24 months), `income_checks`, `for_shares` and `income_target` when
-requested, and `fii_yield_on_nav_12m` for FIIs.
+requested, and `fii_yield_on_nav_12m` for FIIs. For B3 stocks and FIIs,
+`summary.b3` has the official B3 list: `by_type_12m` (dividend, jcp, income),
+`jcp_share_12m`, `announced` (approved, not yet paid), `amortization_12m` and
+`matches_yahoo`.
 
 ## 2. Answer
 
@@ -41,12 +44,16 @@ requested, and `fii_yield_on_nav_12m` for FIIs.
    income check. For FIIs, compare the yield with the CDI rule in the check.
 4. **Magic number** (when present): the number of shares whose monthly income
    buys one new share every month. Say which payment it uses (`monthly_payment_basis`).
-5. With `--shares`: the income of the 12 months and the monthly average for
+5. When `summary.b3` exists: the split between dividends and JCP (amounts are
+   gross; say that income tax is withheld on JCP, without stating a rate), and
+   the announced payments with record date (data com) and payment date. If
+   `matches_yahoo` is false, mention the gap shown in the warnings.
+6. With `--shares`: the income of the 12 months and the monthly average for
    that position.
-6. With `--income`: shares and capital needed for that monthly income at the
+7. With `--income`: shares and capital needed for that monthly income at the
    payment used, and the basis. Explain that for irregular payers the 12-month
    average is used because single payments mislead.
-7. One line reminding that income changes with results, rates and inflation, and
+8. One line reminding that income changes with results, rates and inflation, and
    that Brazilian tax rules differ by asset type (see
    `${CLAUDE_PLUGIN_ROOT}/references/tax-notes-br.md`; confirm on the web before
    stating a rate).

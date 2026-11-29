@@ -30,14 +30,19 @@ neutral, attention, n/a, info), `rule`, `source` and `note`.
   from the CVM (`price_to_nav`), holders, net assets, administration fee, and
   the composition in percentages of the total. The self-declared segment is
   often vague; `kind` comes from what the fund holds.
-- **br_etf, us_etf**: expense ratio and assets under management; if the fee is
+- **br_etf, us_etf**: expense ratio and assets under management (when
+  `profile.fixed_income` is true, say it is a bond fund: its risk is interest
+  rates and credit, not company results); if the fee is
   unavailable, say so and that the context section looks it up.
 - **crypto**: one line saying fundamentals do not apply; skip to Income only if
   there is something to say, otherwise stop.
 
 Then **Income** for every type that pays: `dividends.yield_12m` (on the market
 price), `total_12m`, `months_paid_12m`, `growth_12m` (vs the 12 months
-before), payout (companies) and stability (FIIs). For FIIs, explain the CDI
+before), payout (companies) and stability (FIIs). When `dividends.b3` exists,
+give the share paid as JCP (`jcp_share_12m`; amounts are gross and income tax
+is withheld on JCP, rate not stated) and any `announced` payment with its
+record and payment dates. For FIIs, explain the CDI
 comparison in the check's `rule`: FII income is tax-exempt for individuals in
 Brazil and CDI pays at least 15% income tax, so 0.85 × CDI is the break-even.
 `profile.yield_on_nav_12m` is measured on NAV, not on price. Give the

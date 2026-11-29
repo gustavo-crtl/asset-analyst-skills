@@ -1,7 +1,7 @@
 # Development tooling only. The plugin itself needs nothing but Python 3.10+.
 [project]
 name = "asset-analyst-skills"
-version = "0.2.0"
+version = "0.3.0"
 description = "Claude Code plugin with skills that analyze Brazilian and global assets using real market data."
 requires-python = ">=3.10"
 license = "MIT"
