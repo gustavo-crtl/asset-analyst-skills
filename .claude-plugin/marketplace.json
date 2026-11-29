@@ -1,0 +1,14 @@
+{
+  "name": "asset-analyst-skills",
+  "description": "Claude Code skills that analyze Brazilian and global assets with real market data.",
+  "owner": {
+    "name": "Gustavo Juvencio"
+  },
+  "plugins": [
+    {
+      "name": "asset-analyst",
+      "source": "./plugins/asset-analyst",
+      "description": "Analyze B3 stocks, FIIs, ETFs, BDRs, US stocks and ETFs, and crypto: real data, cited sources, no buy or sell calls."
+    }
+  ]
+}

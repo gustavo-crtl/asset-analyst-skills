@@ -1,0 +1,52 @@
+# How to read the `aa.py analyze` output
+
+## Top-level fields
+
+| Field | Meaning |
+|-------|---------|
+| `classification.asset_type` | `br_stock`, `fii`, `br_etf`, `bdr`, `us_stock`, `us_etf` or `crypto` |
+| `price`, `price_date`, `currency` | Last close used in every ratio |
+| `technical` | Returns (`return_1m` … `return_12m`, `return_ytd`), `sma50`, `sma200`, `rsi14`, `volatility_annual`, `max_drawdown_period` (2 years), `drawdown_from_52w_high`, `avg_daily_traded_value_3m` |
+| `dividends` | `yield_12m`, `total_12m`, `months_paid_12m`, `growth_12m` (vs the 12 months before), `last_amount`, `variation_coefficient`, `magic_number` |
+| `fundamentals` | Raw Yahoo fields (for a BDR: the origin company, in US$) |
+| `profile` | FII: `kind` (paper, brick, fund_of_funds, hybrid), `segment`, `management_style` (active or passive; not the manager's name), `nav_per_share`, `yield_on_nav_12m`, `composition`. BDR: `origin_ticker`, `usd_brl` |
+| `checks` | One item per criterion: `category`, `criterion`, `value`, `status`, `rule`, `source`, `note` |
+| `scores` | 0-10 per category (good = 10, neutral = 5, attention = 0). There is **no overall score** on purpose |
+| `context_to_search` | Topics no free API covers; the context agent searches them on the web |
+| `sources` | Source and date of each data block |
+| `warnings` | Sources that failed; mention them when they affect the analysis |
+
+## Categories
+
+| Category | What it covers |
+|----------|----------------|
+| `valuation` | P/L, P/VP, price over official NAV (FII) |
+| `profitability` | ROE, net margin |
+| `debt` | Net debt / EBITDA (not for banks and insurers) |
+| `growth` | Revenue and earnings growth |
+| `income` | Dividend yield, dividend growth, payout, regularity (FII) |
+| `liquidity` | Average traded value per day |
+| `size` | FII holders and net assets, ETF assets, crypto market cap rank |
+| `costs` | ETF expense ratio, FII administration fee |
+| `price_risk` | Volatility, distance from the 52-week high or all-time high |
+| `trend` | Price vs 200-day average; RSI (informative only) |
+
+## Things that are easy to get wrong
+
+- **FII P/VP** uses the official NAV from the CVM, not Yahoo's `priceToBook`.
+- **FII yield** is compared with 0.85 × CDI. For individuals in Brazil, FII
+  income is tax-exempt and CDI income pays at least 15% income tax, so
+  0.85 × CDI is the break-even. The `rule` field shows the CDI used.
+- **`yield_on_nav_12m`** (CVM) is measured on NAV, while `yield_12m` is measured
+  on the market price. They differ when the fund trades above or below NAV.
+- **FII `segment`** is self-declared and often vague. `kind` comes from what the
+  fund actually holds and is more reliable.
+- **BDR** ratios come from the origin company. The BDR's own dividends and
+  liquidity are in BRL.
+- **Low dividend yield** is never "attention" for stocks: growth companies
+  reinvest. Mention it as a trait, not a flaw.
+- **A deep FII discount** (P/VP below 0.75) is "attention" because the market may
+  be pricing a problem the NAV does not show yet. Say what to check.
+- The **reference ranges** are rules of thumb for long-term investors, listed in
+  `scripts/asset_analyst/checks/thresholds.py`. Sector context matters: say so
+  when a value looks off only because of the sector (a bank's P/VP, a utility's debt).

@@ -1,0 +1,11 @@
+ticker,quantity,average_price,manual_value,type
+MXRF11,300,9.40,,
+HGLG11,12,152.00,,
+PETR4,40,36.50,,
+ITUB4,50,33.20,,
+BOVA11,6,160.00,,
+AAPL34,15,82.00,,
+SCHD,20,27.50,,
+BTC,0.01,,,
+CDB Banco Exemplo,,,5000,fixed_income
+Reserva de emergencia,,,3000,cash
