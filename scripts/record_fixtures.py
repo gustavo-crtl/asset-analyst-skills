@@ -1,6 +1,7 @@
 """Record real API answers into tests/fixtures so the test suite runs offline.
 
 Run from the repository root:  python scripts/record_fixtures.py
+Add tickers without touching what is recorded:  python scripts/record_fixtures.py --add ANT SAP.DE
 Network access is required. The CVM ZIPs are trimmed to a few funds to keep the
 repository small. Yahoo's session crumb is replaced by a fixed placeholder.
 """
@@ -27,7 +28,10 @@ from asset_analyst.sources import yahoo  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
 TODAY = dt.date(2026, 11, 28)  # must match tests/conftest.py
-TICKERS = ["PETR4", "ITUB4", "MGLU3", "MXRF11", "HGLG11", "BOVA11", "TAEE11", "AAPL34", "AAPL", "SCHD", "BTC"]
+TICKERS = [
+    "PETR4", "ITUB4", "MGLU3", "MXRF11", "HGLG11", "BOVA11", "TAEE11", "AAPL34", "AAPL", "SCHD", "BTC",
+    "ANT", "SAP.DE", "PBR", "BRK.B",  # recent IPO, exchange outside the US, Brazilian ADR, share class with a dot
+]
 KEEP_FII_ROOTS = {"MXRF", "HGLG", "KNRI"}
 FAKE_CRUMB = "testcrumb"
 
@@ -58,37 +62,46 @@ def trim_cvm_zip(data: bytes) -> bytes:
 
 
 class RecordingHttp:
-    def __init__(self):
+    """`keep` = answers already recorded; they are served from disk, not fetched
+    again, so adding a ticker never changes the data other tests rely on."""
+
+    def __init__(self, keep: dict[str, str] | None = None):
         self.real = HttpClient()
-        self.index: dict[str, str] = {}
+        self.index: dict[str, str] = dict(keep or {})
+        self.keep = set(self.index)
 
     def get(self, url: str, source: str, headers=None) -> bytes:
         if url in (yahoo.COOKIE_URL, yahoo.CRUMB_URL):
             return self.real.get(url, source, headers)  # session setup, not recorded
+        key = fixture_key(url)
+        if key in self.keep:
+            return (FIXTURES / self.index[key]).read_bytes()
         data = self.real.get(url, source, headers)
         if "dados.cvm.gov.br" in url:
             data = trim_cvm_zip(data)
-        key = fixture_key(url)
         name = hashlib.sha256(key.encode()).hexdigest()[:16] + (".zip" if url.endswith(".zip") else ".json")
         (FIXTURES / name).write_bytes(data)
         self.index[key] = name
         return data
 
 
-def main() -> None:
+def main(argv: list[str]) -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    recorder = RecordingHttp()
+    index_file = FIXTURES / "index.json"
+    adding = argv[:1] == ["--add"]
+    tickers = argv[1:] if adding else TICKERS
+    recorder = RecordingHttp(json.loads(index_file.read_text()) if adding and index_file.exists() else None)
     sources = service.build_sources(http=recorder, cache=Cache(enabled=False), today=TODAY)
-    for ticker in TICKERS:
+    for ticker in tickers:
         try:
             service.analyze(ticker, sources)
             print("recorded", ticker)
         except SourceError as error:
             print("failed", ticker, error)
     service.macro(sources)
-    (FIXTURES / "index.json").write_text(json.dumps(recorder.index, indent=1, sort_keys=True))
+    index_file.write_text(json.dumps(recorder.index, indent=1, sort_keys=True))
     print(len(recorder.index), "answers recorded in", FIXTURES)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -8,7 +8,7 @@
     {
       "name": "asset-analyst",
       "source": "./plugins/asset-analyst",
-      "description": "Analyze B3 stocks, FIIs, ETFs, BDRs, US stocks and ETFs, and crypto: real data, cited sources, no buy or sell calls."
+      "description": "Analyze B3 stocks, FIIs, ETFs, BDRs, US and international stocks, ETFs and crypto: real data, cited sources, no buy or sell calls."
     }
   ]
 }

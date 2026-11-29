@@ -12,16 +12,22 @@ import unicodedata
 from dataclasses import asdict, dataclass
 
 from .net import SourceError
+from .sources.yahoo import US_EXCHANGES
 
 BR_STOCK = "br_stock"
 FII = "fii"
 BR_ETF = "br_etf"
 BDR = "bdr"
 US_STOCK = "us_stock"
+INTL_STOCK = "intl_stock"  # exchanges outside the US: SAP.DE, 7203.T, SHOP.TO
 US_ETF = "us_etf"
 CRYPTO = "crypto"
 
 B3_TICKER = re.compile(r"^([A-Z]{4})(\d{1,2})F?$")  # trailing F = fractional market
+# BRK.B is how brokers write share classes; Yahoo writes BRK-B. A dot followed
+# by one letter can also be an exchange (BP.L is London), so the dash is only
+# tried when the dotted symbol finds nothing.
+SHARE_CLASS = re.compile(r"^([A-Z]{1,5})\.([A-Z])$")
 BDR_SUFFIXES = frozenset({"31", "32", "33", "34", "35", "39"})
 COMMON_CRYPTO = frozenset(
     {"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "BNB", "DOT", "AVAX", "LINK", "LTC", "TRX", "MATIC", "POL", "TON", "XLM", "ATOM", "UNI", "USDT", "USDC"}
@@ -98,19 +104,38 @@ def classify(raw_ticker: str, yahoo, cvm) -> Classification:
             return Classification(ticker, BR_ETF, symbol, name, "BRL", reason="index fund on B3")
         return Classification(ticker, BR_STOCK, symbol, name, "BRL", reason=f"B3 share class {suffix}")
 
-    try:
-        summary = yahoo.summary(ticker)
-    except SourceError as error:
-        if error.status == 404:
-            raise UnknownTicker(f"{ticker} not found") from error
-        raise
+    ticker, summary = _summary_abroad(ticker, yahoo)
     name = summary.get("longName") or summary.get("shortName")
     quote_type = summary.get("quoteType")
     currency = summary.get("currency")
+    exchange = summary.get("exchange")
     if quote_type == "ETF":
         return Classification(ticker, US_ETF, ticker, name, currency, reason="ETF listed abroad")
     if quote_type == "CRYPTOCURRENCY":
         return Classification(ticker, CRYPTO, ticker, name, currency, reason="crypto on Yahoo")
     if quote_type == "EQUITY":
-        return Classification(ticker, US_STOCK, ticker, name, currency, reason="stock listed abroad")
+        if exchange not in US_EXCHANGES and currency != "USD":
+            return Classification(ticker, INTL_STOCK, ticker, name, currency,
+                                  reason=f"stock listed outside the US ({exchange}, {currency})")
+        return Classification(ticker, US_STOCK, ticker, name, currency, reason="stock listed in the US")
     raise UnknownTicker(f"{ticker}: unsupported asset type {quote_type!r}")
+
+
+def _summary_abroad(ticker: str, yahoo) -> tuple[str, dict]:
+    """Yahoo summary of a non-B3 ticker; retries BRK.B as BRK-B."""
+    candidates = [ticker]
+    share_class = SHARE_CLASS.match(ticker)
+    if share_class:
+        candidates.append(f"{share_class.group(1)}-{share_class.group(2)}")
+    for candidate in candidates:
+        try:
+            summary = yahoo.summary(candidate)
+        except SourceError as error:
+            if error.status != 404:
+                raise
+            continue
+        # For an unknown dotted symbol Yahoo answers with a stub (a quoteType but
+        # no name and no price), not a 404.
+        if summary.get("quoteType") and (summary.get("longName") or summary.get("shortName") or summary.get("regularMarketPrice")):
+            return candidate, summary
+    raise UnknownTicker(f"{ticker} not found")

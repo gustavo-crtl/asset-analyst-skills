@@ -8,6 +8,8 @@ we fetch once per run and refresh when Yahoo answers 401.
 from __future__ import annotations
 
 import datetime as dt
+import re
+import unicodedata
 import urllib.parse
 from typing import Any
 
@@ -32,6 +34,10 @@ SUMMARY_MODULES = (
     "fundProfile",
 )
 US_EXCHANGES = frozenset({"NMS", "NYQ", "NGM", "NCM", "ASE", "PCX", "BTS", "NAS", "NYS"})
+B3_EXCHANGE = "SAO"
+B3_SYMBOL = re.compile(r"^([A-Z]{4}\d{1,2})\.SA$")  # skips PETR4F.SA (fractional market)
+# Some exchanges quote in the minor unit: London in pence, Johannesburg in cents.
+MINOR_UNITS = {"GBp": ("GBP", 0.01), "GBX": ("GBP", 0.01), "ZAc": ("ZAR", 0.01), "ILA": ("ILS", 0.01)}
 
 
 def _raw(value: Any) -> Any:
@@ -39,6 +45,11 @@ def _raw(value: Any) -> Any:
     if isinstance(value, dict):
         return value.get("raw")
     return value
+
+
+def _plain(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 def flatten_summary(result: dict) -> dict[str, Any]:
@@ -167,3 +178,36 @@ class YahooClient:
             if quote["exchange"] in US_EXCHANGES and quote["quote_type"] in ("EQUITY", "ETF"):
                 return quote["symbol"]
         return None
+
+    def find_b3_listing(self, *queries: str | None) -> str | None:
+        """B3 ticker of a company listed abroad (an ADR such as PBR -> PETR4).
+
+        Yahoo's search misses names with accents ("Petróleo") and long legal
+        names, so each query is also tried without accents and, for names like
+        "Petróleo Brasileiro S.A. - Petrobras", with the brand after the dash.
+        """
+        tried = set()
+        for query in queries:
+            plain = _plain(query or "")
+            brand = plain.rsplit(" - ", 1)[1] if " - " in plain else None
+            for variant in (query, plain, brand):
+                if not variant or variant in tried:
+                    continue
+                tried.add(variant)
+                for quote in self.search(variant):
+                    match = B3_SYMBOL.match(quote["symbol"] or "")
+                    if quote["exchange"] == B3_EXCHANGE and quote["quote_type"] == "EQUITY" and match:
+                        return match.group(1)
+        return None
+
+    def fx_rate(self, currency: str, quote: str = "BRL") -> dict[str, Any]:
+        """Price of one unit of `currency` in `quote` (GBp is pence: 1/100 GBP)."""
+        base, scale = MINOR_UNITS.get(currency, (currency.upper(), 1.0))
+        if base == quote:
+            return {"currency": currency, "quote": quote, "value": scale, "date": None, "pair": None, "source": SOURCE}
+        pair = f"{base}{quote}=X"
+        prices = self.chart(pair, range_="5d")["prices"]
+        if not prices:
+            raise SourceError(SOURCE, f"no exchange rate for {pair}")
+        return {"currency": currency, "quote": quote, "value": prices[-1]["close"] * scale,
+                "date": prices[-1]["date"], "pair": pair, "source": SOURCE}

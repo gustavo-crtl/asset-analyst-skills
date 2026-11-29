@@ -19,7 +19,15 @@ STOCK = {
         "dividend_yield": (0.03, 0.015),
         "avg_traded_value": (50e6, 1e6),    # USD per day
     },
+    # Exchanges outside the US (Europe, Asia, Canada). Traded value is converted to USD.
+    "intl": {
+        "pe_max": (15, 25),
+        "dividend_yield": (0.04, 0.02),
+        "avg_traded_value": (20e6, 1e6),    # USD per day, after conversion
+    },
     "pb_max": (1.5, 3.0),                   # P/VP, lower is better
+    # Above this the source mixed currencies (ADR priced in USD, book value in EUR).
+    "pb_implausible": 100,
     "roe": (0.15, 0.08),
     "net_margin": (0.10, 0.03),
     "net_debt_to_ebitda_max": (2.0, 3.5),
@@ -62,6 +70,10 @@ RISK = {
     "drawdown_from_high_min": {"default": (-0.15, -0.30), "crypto": (-0.30, -0.60)},
     "rsi_overbought": 70,
     "rsi_oversold": 30,
+    # Fewer sessions than this and volatility or the 52-week high mean little.
+    "min_sessions": 60,
+    # Less than about a year of trading = recent listing (IPO): the report warns.
+    "recent_listing_sessions": 200,
 }
 
 # ---- Portfolio -------------------------------------------------------------------

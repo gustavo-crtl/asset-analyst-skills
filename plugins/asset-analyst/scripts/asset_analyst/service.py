@@ -21,7 +21,7 @@ from .sources.yahoo import YahooClient
 
 # Fields kept from Yahoo's quoteSummary; the rest is noise for the analysis.
 SUMMARY_FIELDS = (
-    "longName", "shortName", "quoteType", "currency", "sector", "industry", "country", "website",
+    "longName", "shortName", "quoteType", "exchange", "currency", "financialCurrency", "sector", "industry", "country", "website",
     "regularMarketPrice", "marketCap", "enterpriseValue", "sharesOutstanding", "floatShares",
     "trailingPE", "forwardPE", "priceToBook", "bookValue", "trailingEps", "forwardEps",
     "enterpriseToEbitda", "returnOnEquity", "returnOnAssets", "profitMargins", "operatingMargins",
@@ -102,6 +102,15 @@ def fetch(ticker: str, sources: Sources) -> dict[str, Any]:
         optional("fx_usd_brl", lambda: sources.bcb.latest("usd_brl"))
     elif found.asset_type in (kinds.US_STOCK, kinds.US_ETF):
         optional("fx_usd_brl", lambda: sources.bcb.latest("usd_brl"))
+    elif found.asset_type == kinds.INTL_STOCK:
+        currency = bundle["market"].get("currency") or found.currency
+        # The local rate converts values to BRL; with the USD rate it also gives
+        # local -> USD, used to rate liquidity on the same scale as US stocks.
+        optional("fx_local_brl", lambda: sources.yahoo.fx_rate(currency))
+        optional("fx_usd_brl", lambda: sources.bcb.latest("usd_brl"))
+
+    if found.asset_type in (kinds.US_STOCK, kinds.INTL_STOCK):
+        _foreign_company_notes(bundle, found, sources, optional)
     elif found.asset_type == kinds.CRYPTO:
         def crypto_market():
             coin_id = sources.coingecko.coin_id(found.ticker)
@@ -111,6 +120,32 @@ def fetch(ticker: str, sources: Sources) -> dict[str, Any]:
 
         optional("crypto_market", crypto_market)
     return bundle
+
+
+def _foreign_company_notes(bundle: dict, found, sources: Sources, optional) -> None:
+    """Warnings for ADRs and for statements kept in another currency."""
+    fundamentals = bundle.get("fundamentals") or {}
+    price_currency = bundle["market"].get("currency") or found.currency
+    statements_currency = fundamentals.get("financialCurrency")
+    if statements_currency and price_currency and statements_currency != price_currency:
+        bundle["warnings"].append(
+            f"price in {price_currency}, financial statements in {statements_currency}: "
+            "Yahoo's per-share figures (EPS, book value) may mix the two currencies"
+        )
+    if found.asset_type == kinds.US_STOCK and fundamentals.get("country") == "Brazil":
+        # An ADR of a Brazilian company: the B3 listing has the full dividend
+        # history, while Yahoo's ADR history misses or nets some payments.
+        optional("adr", lambda: {
+            "country": "Brazil",
+            "b3_ticker": sources.yahoo.find_b3_listing(found.ticker, fundamentals.get("longName"), fundamentals.get("shortName")),
+            "source": "Yahoo Finance",
+        })
+        b3_ticker = (bundle.get("adr") or {}).get("b3_ticker")
+        pointer = f"; for the full analysis use the B3 ticker {b3_ticker}" if b3_ticker else ""
+        bundle["warnings"].append(
+            "ADR of a Brazilian company: dividends on Yahoo can differ from the B3 listing "
+            f"(ADR fees, different share ratio){pointer}"
+        )
 
 
 def analyze(ticker: str, sources: Sources) -> dict[str, Any]:

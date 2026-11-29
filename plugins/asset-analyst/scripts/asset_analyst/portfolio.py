@@ -157,11 +157,8 @@ def build_report(holdings: list[Holding], sources, analyze, monthly_income_targe
     """`analyze` is service.analyze, injected to avoid a circular import."""
     errors: list[dict] = []
     positions: list[dict] = []
-    fx = None
-    try:
-        fx = sources.bcb.latest("usd_brl")
-    except SourceError as error:
-        errors.append({"ticker": None, "message": f"{error}; US$ holdings stay unconverted"})
+    rates = _RateBook(sources, errors)
+    fx = rates.usd
 
     for holding in holdings:
         if holding.is_manual:
@@ -175,7 +172,7 @@ def build_report(holdings: list[Holding], sources, analyze, monthly_income_targe
         except (UnknownTicker, SourceError) as error:
             errors.append({"ticker": holding.ticker, "message": str(error)})
             continue
-        positions.append(_position(holding, analysis, fx))
+        positions.append(_position(holding, analysis, rates.to_brl(analysis.get("currency") or "BRL")))
 
     total = sum(position["value_brl"] for position in positions if position.get("value_brl") is not None)
     for position in positions:
@@ -204,6 +201,7 @@ def build_report(holdings: list[Holding], sources, analyze, monthly_income_targe
             for position in positions if position.get("attention")
         ],
         "usd_brl": fx,
+        "fx_rates": rates.used,
         "errors": errors,
         "disclaimer": (
             "Educational analysis based on public data. It is not an investment recommendation "
@@ -215,9 +213,42 @@ def build_report(holdings: list[Holding], sources, analyze, monthly_income_targe
     return report
 
 
-def _position(holding: Holding, analysis: dict, fx: dict | None) -> dict:
+class _RateBook:
+    """BRL value of each currency in the portfolio, fetched once per currency.
+
+    USD comes from the Banco Central (official PTAX-based series); the others
+    (EUR, JPY, GBp...) from Yahoo's currency pairs, as the BCB SGS has no
+    simple daily series for each of them.
+    """
+
+    def __init__(self, sources, errors: list[dict]):
+        self.sources = sources
+        self.errors = errors
+        self.used: dict[str, dict] = {}
+        self._rates: dict[str, float | None] = {"BRL": 1.0}
+        self.usd = None
+        try:
+            self.usd = sources.bcb.latest("usd_brl")
+            self._rates["USD"] = self.usd["value"]
+            self.used["USD"] = self.usd
+        except SourceError as error:
+            self._rates["USD"] = None
+            errors.append({"ticker": None, "message": f"{error}; US$ holdings stay unconverted"})
+
+    def to_brl(self, currency: str) -> float | None:
+        if currency not in self._rates:
+            try:
+                rate = self.sources.yahoo.fx_rate(currency)
+                self._rates[currency] = rate["value"]
+                self.used[currency] = rate
+            except SourceError as error:
+                self._rates[currency] = None
+                self.errors.append({"ticker": None, "message": f"{error}; {currency} holdings stay unconverted"})
+        return self._rates[currency]
+
+
+def _position(holding: Holding, analysis: dict, rate: float | None) -> dict:
     currency = analysis.get("currency") or "BRL"
-    rate = 1.0 if currency == "BRL" else (fx["value"] if fx and currency == "USD" else None)
     price = analysis.get("price")
     value = price * holding.quantity if price is not None else None
     dividends = analysis.get("dividends") or {}

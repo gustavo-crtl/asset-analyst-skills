@@ -4,17 +4,18 @@
 
 | Field | Meaning |
 |-------|---------|
-| `classification.asset_type` | `br_stock`, `fii`, `br_etf`, `bdr`, `us_stock`, `us_etf` or `crypto` |
+| `classification.asset_type` | `br_stock`, `fii`, `br_etf`, `bdr`, `us_stock`, `intl_stock` (exchanges outside the US), `us_etf` or `crypto` |
 | `price`, `price_date`, `currency` | Last close used in every ratio |
 | `technical` | Returns (`return_1m` … `return_12m`, `return_ytd`), `sma50`, `sma200`, `rsi14`, `volatility_annual`, `max_drawdown_period` (2 years), `drawdown_from_52w_high`, `avg_daily_traded_value_3m` |
 | `dividends` | `yield_12m`, `total_12m`, `months_paid_12m`, `growth_12m` (vs the 12 months before), `last_amount`, `variation_coefficient`, `magic_number` |
 | `fundamentals` | Raw Yahoo fields (for a BDR: the origin company, in US$) |
-| `profile` | FII: `kind` (paper, brick, fund_of_funds, hybrid), `segment`, `management_style` (active or passive; not the manager's name), `nav_per_share`, `yield_on_nav_12m`, `composition`. BDR: `origin_ticker`, `usd_brl` |
+| `profile` | FII: `kind` (paper, brick, fund_of_funds, hybrid), `segment`, `management_style` (active or passive; not the manager's name), `nav_per_share`, `yield_on_nav_12m`, `composition`. BDR: `origin_ticker`, `usd_brl`. intl_stock: `exchange`, `fx_to_brl`. ADR of a Brazilian company: `adr_of`, `b3_ticker` |
+| `listing` | `first_date`, `sessions`, `recent` (true below about a year of trading: a recent IPO) |
 | `checks` | One item per criterion: `category`, `criterion`, `value`, `status`, `rule`, `source`, `note` |
 | `scores` | 0-10 per category (good = 10, neutral = 5, attention = 0). There is **no overall score** on purpose |
 | `context_to_search` | Topics no free API covers; the context agent searches them on the web |
 | `sources` | Source and date of each data block |
-| `warnings` | Sources that failed; mention them when they affect the analysis |
+| `warnings` | Sources that failed, recent listing, ADR, statements in another currency; mention them when they affect the analysis |
 
 ## Categories
 

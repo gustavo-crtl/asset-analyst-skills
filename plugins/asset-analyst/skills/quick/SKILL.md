@@ -36,7 +36,7 @@ Then a table with the 5 or 6 most telling metrics for the type:
 
 | Type | Metrics |
 |------|---------|
-| br_stock, us_stock, bdr | P/L, P/VP, ROE, net debt/EBITDA, dividend yield 12m, volatility |
+| br_stock, us_stock, intl_stock, bdr | P/L, P/VP, ROE, net debt/EBITDA, dividend yield 12m, volatility |
 | fii | P/VP (official NAV), dividend yield 12m vs CDI rule, months paid, kind (paper/brick…), holders, volatility |
 | br_etf, us_etf | expense ratio, assets, dividend yield 12m, liquidity, volatility, 12m return |
 | crypto | market cap rank, distance from all-time high, volatility, distance from 52-week high |

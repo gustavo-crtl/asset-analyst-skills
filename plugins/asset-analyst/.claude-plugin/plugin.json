@@ -1,7 +1,7 @@
 {
   "name": "asset-analyst",
-  "version": "0.1.0",
-  "description": "Analyze B3 stocks, FIIs, ETFs, BDRs, US stocks and ETFs, and crypto with real market data and cited sources. Educational: no buy or sell calls.",
+  "version": "0.2.0",
+  "description": "Analyze B3 stocks, FIIs, ETFs, BDRs, US and international stocks, ETFs and crypto with real market data and cited sources. Educational: no buy or sell calls.",
   "author": {
     "name": "Gustavo Juvencio"
   },

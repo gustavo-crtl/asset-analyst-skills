@@ -1,5 +1,5 @@
 ---
-description: Full educational analysis of one asset (B3 stock, FII/Brazilian REIT, B3 ETF, BDR, US stock or ETF, or crypto) with real market data, rated checks per category, recent web context and a saved Markdown report. Use when the user asks to analyze, evaluate or research a ticker such as PETR4, MXRF11, BOVA11, AAPL34, AAPL, SCHD or BTC.
+description: Full educational analysis of one asset (B3 stock, FII/Brazilian REIT, B3 ETF, BDR, US or international stock, ETF, or crypto) with real market data, rated checks per category, recent web context and a saved Markdown report. Use when the user asks to analyze, evaluate or research a ticker such as PETR4, MXRF11, BOVA11, AAPL34, AAPL, SAP.DE, SCHD or BTC.
 argument-hint: <ticker>
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/aa.py" *), Bash(python "${CLAUDE_PLUGIN_ROOT}/scripts/aa.py" *), PowerShell(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/aa.py" *), PowerShell(python "${CLAUDE_PLUGIN_ROOT}/scripts/aa.py" *), Read(${CLAUDE_PLUGIN_ROOT}/**)
 ---

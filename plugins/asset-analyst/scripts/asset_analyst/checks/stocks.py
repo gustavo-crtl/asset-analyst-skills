@@ -24,6 +24,16 @@ def _pe_check(fundamentals: dict, market: dict, source: str) -> Check:
                  "compare with companies of the same sector")
 
 
+def _pb_check(pb: float | None, source: str) -> Check:
+    good, neutral = limits.STOCK["pb_max"]
+    rule = f"P/VP: good <= {good}, neutral <= {neutral}"
+    if pb is not None and pb > limits.STOCK["pb_implausible"]:
+        return Check(VALUATION, "price_to_book", pb, NOT_AVAILABLE, rule, source,
+                     "implausible value: the source likely mixed the currencies of price and book value")
+    return Check(VALUATION, "price_to_book", pb, lower_is_better(pb, good, neutral) if pb and pb > 0 else NOT_AVAILABLE,
+                 rule, source)
+
+
 def _net_debt_to_ebitda(fundamentals: dict) -> float | None:
     debt, cash, ebitda = fundamentals.get("totalDebt"), fundamentals.get("totalCash"), fundamentals.get("ebitda")
     if debt is None or ebitda is None:
@@ -50,21 +60,24 @@ def _payout_check(payout: float | None, source: str) -> Check:
 
 
 def stock_checks(fundamentals: dict, dividends: dict, region: str, fundamentals_source: str, price_source: str) -> list[Check]:
-    """`region` is "br" or "us"; it picks the valuation and yield ranges."""
+    """`region` is "br", "us" or "intl"; it picks the valuation and yield ranges."""
     market = limits.STOCK[region]
     source = fundamentals_source
     checks = [_pe_check(fundamentals, market, source)]
 
-    pb = fundamentals.get("priceToBook")
-    good, neutral = limits.STOCK["pb_max"]
-    checks.append(Check(VALUATION, "price_to_book", pb, lower_is_better(pb, good, neutral) if pb and pb > 0 else NOT_AVAILABLE,
-                        f"P/VP: good <= {good}, neutral <= {neutral}", source))
+    checks.append(_pb_check(fundamentals.get("priceToBook"), source))
 
     for criterion, field, key in (("return_on_equity", "returnOnEquity", "roe"), ("net_margin", "profitMargins", "net_margin")):
         value = fundamentals.get(field)
         good, neutral = limits.STOCK[key]
-        checks.append(Check(PROFITABILITY, criterion, value, higher_is_better(value, good, neutral),
-                            f"{criterion.replace('_', ' ')}: good >= {percent(good)}, neutral >= {percent(neutral)}", source))
+        rule = f"{criterion.replace('_', ' ')}: good >= {percent(good)}, neutral >= {percent(neutral)}"
+        if value == 0:
+            # Yahoo writes exactly 0 when it has no figure (seen on recent IPOs);
+            # a real margin or ROE is never exactly zero.
+            checks.append(Check(PROFITABILITY, criterion, None, NOT_AVAILABLE, rule, source,
+                                "the source reports exactly 0, treated as missing"))
+            continue
+        checks.append(Check(PROFITABILITY, criterion, value, higher_is_better(value, good, neutral), rule, source))
 
     if fundamentals.get("sector") in FINANCIAL_SECTORS:
         checks.append(Check(DEBT, "net_debt_to_ebitda", None, NOT_AVAILABLE, "does not apply to financial companies", source))

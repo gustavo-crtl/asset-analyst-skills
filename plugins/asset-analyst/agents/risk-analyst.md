@@ -23,7 +23,10 @@ two sentences with the number behind it. Consider:
   two years (`technical.max_drawdown_period`);
 - liquidity (`avg_daily_traded_value_3m`): how hard it would be to sell;
 - currency: BDRs, US assets and crypto move with the dollar (`profile.usd_brl`
-  or `currency`);
+  or `currency`); stocks on other exchanges with their own currency
+  (`profile.fx_to_brl`);
+- a recent listing (`listing.recent`): little price history, and early holders
+  may sell when the lock-up ends;
 - type risks: paper FIIs depend on interest rates, inflation and debtors; brick
   FIIs on vacancy and tenants; crypto on regulation and custody; companies on
   their sector; a deep FII discount to NAV may mean the market sees a problem;

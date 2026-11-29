@@ -15,6 +15,7 @@ be checked and do not state a number.
 | B3 ETFs | Rate on capital gains; whether the monthly exemption applies (usually not) |
 | BDRs | Rate on capital gains; how dividends are taxed; whether the monthly exemption applies |
 | US stocks and ETFs | Withholding tax on dividends in the US; how gains and income abroad are taxed in Brazil (law 14.754/2023 and later changes); annual reporting |
+| Stocks on other exchanges | Withholding tax on dividends in the company's country and any treaty with Brazil; how gains and income abroad are taxed in Brazil; annual reporting |
 | Crypto | Monthly sales exemption threshold; rates; differences between Brazilian and foreign exchanges; reporting duties |
 
 Always end tax remarks with: "Tax rules change; confirm with an accountant or

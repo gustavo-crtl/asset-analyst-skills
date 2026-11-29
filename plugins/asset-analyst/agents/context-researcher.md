@@ -34,6 +34,7 @@ Brazilian taxes. Read the file.
 | B3 ETFs | rate on gains; whether the monthly exemption applies |
 | BDRs | rate on gains; tax on dividends; whether the monthly exemption applies |
 | US stocks and ETFs | US withholding on dividends; how income and gains abroad are taxed in Brazil (law 14.754/2023 and later changes) |
+| Stocks on other exchanges | withholding on dividends in the company's country; how income and gains abroad are taxed in Brazil |
 | Crypto | monthly sales exemption threshold; rates; Brazilian vs foreign exchanges |
 
 ## What to write

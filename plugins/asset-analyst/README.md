@@ -1,6 +1,6 @@
 # asset-analyst
 
-Claude Code plugin that analyzes B3 stocks, FIIs (Brazilian REITs), B3 ETFs, BDRs, US stocks and ETFs, and crypto with real market data from Yahoo Finance, the CVM, the Banco Central do Brasil and CoinGecko. Python computes every number and rates it against an explicit rule; Claude explains the result, cites sources and dates, and never makes buy or sell calls.
+Claude Code plugin that analyzes B3 stocks, FIIs (Brazilian REITs), B3 ETFs, BDRs, US stocks and ETFs, stocks on other exchanges (SAP.DE, 7203.T), and crypto with real market data from Yahoo Finance, the CVM, the Banco Central do Brasil and CoinGecko. Python computes every number and rates it against an explicit rule; Claude explains the result, cites sources and dates, and never makes buy or sell calls.
 
 ## Skills
 

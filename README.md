@@ -1,6 +1,6 @@
 # Asset Analyst Skills for Claude Code
 
-A Claude Code plugin that analyzes **Brazilian and global assets with real market data**: B3 stocks, FIIs (Brazilian REITs), B3 ETFs, BDRs, US stocks and ETFs, and crypto. Every number comes from an API and is computed in Python, every figure carries its source and date, and the plugin **never tells you to buy or sell**.
+A Claude Code plugin that analyzes **Brazilian and global assets with real market data**: B3 stocks, FIIs (Brazilian REITs), B3 ETFs, BDRs, US stocks and ETFs, stocks on other exchanges (Europe, Asia, Canada), and crypto. Every number comes from an API and is computed in Python, every figure carries its source and date, and the plugin **never tells you to buy or sell**.
 
 ![Demo: /asset-analyst:quick MXRF11](docs/demo.gif)
 
@@ -83,18 +83,20 @@ All ranges live in [`thresholds.py`](plugins/asset-analyst/scripts/asset_analyst
 
 | Check | Good | Neutral |
 |-------|------|---------|
-| P/L (B3 / US) | ≤ 12 / ≤ 20 | ≤ 25 / ≤ 35 |
+| P/L (B3 / US / other exchanges) | ≤ 12 / ≤ 20 / ≤ 15 | ≤ 25 / ≤ 35 / ≤ 25 |
 | P/VP (stocks) | ≤ 1.5 | ≤ 3.0 |
 | ROE | ≥ 15% | ≥ 8% |
 | Net margin | ≥ 10% | ≥ 3% |
 | Net debt / EBITDA (not for banks) | ≤ 2.0× | ≤ 3.5× |
-| Dividend yield (B3 / US stocks) | ≥ 6% / ≥ 3% | ≥ 3% / ≥ 1.5% (never "attention") |
+| Dividend yield (B3 / US / other exchanges) | ≥ 6% / ≥ 3% / ≥ 4% | ≥ 3% / ≥ 1.5% / ≥ 2% (never "attention") |
 | FII price / official NAV | 0.75 to 1.05 | up to 1.15 (below 0.75 is "attention": find out why) |
 | FII 12-month yield | ≥ 0.85 × CDI (break-even after CDI's 15% income tax) | ≥ 0.65 × CDI |
 | FII holders / net assets | ≥ 100,000 / ≥ R$ 1 bi | ≥ 20,000 / ≥ R$ 300 mi |
 | ETF expense ratio | ≤ 0.2% | ≤ 0.6% |
 | Volatility, 12 months (stocks / FIIs / crypto) | ≤ 30% / ≤ 15% / ≤ 60% | ≤ 45% / ≤ 25% / ≤ 90% |
 | Largest portfolio position | ≤ 15% | ≤ 25% |
+
+With fewer than 60 sessions of history (a recent IPO), volatility and the distance from the 52-week high are not rated, and the report warns that the asset is newly listed.
 
 ## Install
 
@@ -190,8 +192,9 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 142 tests, no network
+.venv/Scripts/python -m pytest -q               # 162 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
+python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 claude plugin validate .                        # check the marketplace and plugin manifests
 ```
 
@@ -203,6 +206,8 @@ claude plugin validate .                        # check the marketplace and plug
 - B3 ETF fees are not published by the data sources; the context agent looks them up.
 - Balance-sheet data from the CVM (DFP/ITR) is not used yet.
 - Crypto prices are dated in UTC.
+- Stocks outside the US use Yahoo's suffixes (`SAP.DE`, `7203.T`, `SHOP.TO`). In the portfolio, the dollar comes from the Banco Central; other currencies (EUR, JPY, GBP...) come from Yahoo's currency pairs.
+- For ADRs of Brazilian companies (PBR, VALE, ITUB), Yahoo's dividend history differs from the B3 listing; the report points to the B3 ticker. Per-share figures of foreign companies listed in the US (ASML) can mix currencies; an implausible P/VP is not rated.
 - Tax rules are never hard-coded; the context agent confirms them on official sources when asked.
 
 ## Not investment advice
@@ -221,7 +226,7 @@ Independent project, not affiliated with or endorsed by Anthropic, B3, the CVM, 
 
 ## 🇧🇷 Português
 
-Plugin do Claude Code que analisa **ações da B3, FIIs, ETFs, BDRs, ações e ETFs dos EUA e cripto** com dados reais. Os números vêm de APIs e são calculados em Python; o Claude só explica. Cada número tem fonte e data, e o plugin **nunca diz para comprar ou vender**.
+Plugin do Claude Code que analisa **ações da B3, FIIs, ETFs, BDRs, ações e ETFs dos EUA, ações de outras bolsas (Europa, Ásia, Canadá) e cripto** com dados reais. Os números vêm de APIs e são calculados em Python; o Claude só explica. Cada número tem fonte e data, e o plugin **nunca diz para comprar ou vender**.
 
 ### Por quê
 
@@ -246,6 +251,7 @@ As respostas saem no idioma da pergunta.
 
 - **FII:** o P/VP usa o valor patrimonial **oficial da CVM**; o DY é comparado a **0,85 × CDI** (o ponto de equilíbrio com o CDI depois do IR de 15%); o tipo (papel, tijolo, FoF ou híbrido) sai da carteira do fundo, não do segmento declarado.
 - **BDR:** os indicadores são da empresa de origem (AAPL34 → AAPL), e a liquidez e os proventos ficam em reais.
+- **Ações de fora do Brasil:** ações de outras bolsas (`SAP.DE`, `7203.T`) usam faixas próprias e, na carteira, são convertidas para reais. ADRs de empresas brasileiras (PBR, VALE) indicam o ticker da B3. Ações com menos de 60 pregões (IPO recente) não recebem nota de risco de preço.
 - **Magic Number e meta de renda:** usa o último provento quando os pagamentos são regulares e a média de 12 meses quando não são (um banco que paga JCP mensal pequeno e extras grandes enganaria a conta).
 - **IR:** as regras não ficam fixas no código. Quando você escreve em português, o agente de contexto confirma os temas em fontes oficiais e cita o link.
 
@@ -268,7 +274,7 @@ Cada skill libera só um comando (`aa.py`) e a leitura dos próprios arquivos; o
 
 ### Limitações
 
-Os endpoints do Yahoo são públicos, mas não oficiais. O informe da CVM é mensal e chega cerca de 45 dias depois do fim do mês. Vacância, inquilinos e inadimplência de FIIs não estão em nenhuma API gratuita: o agente de contexto busca nos relatórios gerenciais. A taxa dos ETFs da B3 também vem da busca na web.
+Os endpoints do Yahoo são públicos, mas não oficiais. O informe da CVM é mensal e chega cerca de 45 dias depois do fim do mês. Vacância, inquilinos e inadimplência de FIIs não estão em nenhuma API gratuita: o agente de contexto busca nos relatórios gerenciais. A taxa dos ETFs da B3 também vem da busca na web. Na carteira, o dólar vem do Banco Central e as outras moedas (euro, iene, libra...) dos pares de câmbio do Yahoo.
 
 ### Aviso
 

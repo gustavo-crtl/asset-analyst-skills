@@ -15,10 +15,14 @@ neutral, attention, n/a, info), `rule`, `source` and `note`.
 
 ## What to write, by `classification.asset_type`
 
-- **br_stock, us_stock, bdr**: valuation (P/L, P/VP), profitability (ROE, net
+- **br_stock, us_stock, intl_stock, bdr**: valuation (P/L, P/VP), profitability (ROE, net
   margin), debt (net debt / EBITDA, or why it does not apply to banks and
   insurers), growth (revenue, earnings). For a BDR, say the ratios belong to the
-  origin company (`profile.origin_ticker`), in US$.
+  origin company (`profile.origin_ticker`), in US$. For an intl_stock, ratios are in
+  the local currency (`currency`). When `profile.b3_ticker` is set (ADR of a
+  Brazilian company), say the B3 listing has the complete data. When
+  `listing.recent` is true, say the company listed recently and that growth
+  rates right after an IPO can be distorted.
 - **fii**: what the fund is: `profile.kind` in plain words (paper = lends
   through real-estate receivables, CRI; brick = owns buildings; fund of funds;
   hybrid), segment, `management_style` (active or passive management; the

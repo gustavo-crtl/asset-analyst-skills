@@ -43,14 +43,27 @@ CONTEXT_TOPICS = {
         "whether the BDR is sponsored (patrocinado) and how dividends reach BDR holders",
     ],
     kinds.US_STOCK: ["latest earnings and guidance", "news from the last 3 months"],
+    kinds.INTL_STOCK: [
+        "latest earnings and guidance",
+        "news from the last 3 months",
+        "dividend withholding tax of the company's country and how a Brazilian investor can buy it (BDR, ADR or foreign broker)",
+    ],
     kinds.US_ETF: ["benchmark index and top holdings", "dividend withholding for non-US investors"],
     kinds.CRYPTO: ["regulatory and security news", "protocol events (upgrades, unlocks, halvings)"],
 }
 
 
+# Extra topics when the asset started trading less than about a year ago.
+RECENT_LISTING_TOPICS = [
+    "IPO date, offer price and lock-up expiry (when early holders may start selling)",
+    "first quarterly results as a listed company",
+]
+STOCK_KINDS = (kinds.BR_STOCK, kinds.US_STOCK, kinds.INTL_STOCK, kinds.BDR)
+
+
 def _sources(bundle: dict) -> list[dict[str, str]]:
     found = []
-    for key in ("market", "fundamentals", "underlying", "fii_report", "fx_usd_brl", "crypto_market", "cdi"):
+    for key in ("market", "fundamentals", "underlying", "fii_report", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi"):
         part = bundle.get(key)
         if isinstance(part, dict) and part.get("source"):
             date = part.get("as_of") or part.get("price_time") or part.get("date")
@@ -82,6 +95,12 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         checks += stock_checks(fundamentals, dividends, "us", fundamentals_source, price_source)
         checks.append(liquidity_check(technical, *limits.STOCK["us"]["avg_traded_value"], market.get("currency") or "US$", price_source))
         checks += price_checks(technical, "default", price_source)
+    elif kind == kinds.INTL_STOCK:
+        checks += stock_checks(fundamentals, dividends, "intl", fundamentals_source, price_source)
+        conversion, note = _to_usd(bundle, market.get("currency"))
+        checks.append(liquidity_check(technical, *limits.STOCK["intl"]["avg_traded_value"], "US$", price_source, conversion, note))
+        checks += price_checks(technical, "default", price_source)
+        profile = {"exchange": (fundamentals.get("exchange") or market.get("exchange")), "fx_to_brl": bundle.get("fx_local_brl")}
     elif kind == kinds.BDR:
         origin = bundle.get("underlying") or fundamentals
         checks += stock_checks(origin, dividends, "us", origin.get("source", fundamentals_source), price_source)
@@ -104,6 +123,24 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         checks += crypto_checks(bundle.get("crypto_market"))
         checks += price_checks(technical, "crypto", price_source)
 
+    if kind == kinds.US_STOCK and bundle.get("adr"):
+        profile = {"adr_of": "Brazil", "b3_ticker": bundle["adr"].get("b3_ticker")}
+
+    warnings = list(bundle.get("warnings", []))
+    topics = list(CONTEXT_TOPICS.get(kind, []))
+    listing = _listing(prices)
+    if listing["recent"]:
+        warnings.append(
+            f"recent listing: {listing['sessions']} sessions of price history since {listing['first_date']}; "
+            "price checks need more history and growth rates right after an IPO can be distorted"
+        )
+        if kind in STOCK_KINDS:
+            topics += RECENT_LISTING_TOPICS
+        for check in checks:
+            if check.category == "growth" and check.value is not None:
+                # The year-ago quarter may predate the IPO money or be unaudited.
+                check.note = "recent listing: compare with the IPO prospectus and the first filings"
+
     return {
         "ticker": bundle["ticker"],
         "classification": bundle["classification"],
@@ -117,9 +154,30 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         "profile": profile,
         "checks": [check.to_dict() for check in checks],
         "scores": scores(checks),
-        "context_to_search": CONTEXT_TOPICS.get(kind, []),
+        "listing": listing,
+        "context_to_search": topics,
         "sources": _sources(bundle),
-        "warnings": bundle.get("warnings", []),
+        "warnings": warnings,
         "fetched_at": bundle.get("fetched_at"),
         "disclaimer": DISCLAIMER,
     }
+
+
+def _listing(prices: list[dict]) -> dict[str, Any]:
+    """How long the asset has traded. The chart asks for 2 years, so fewer
+    sessions than about one year means the asset is new on the exchange."""
+    sessions = len(prices)
+    return {
+        "first_date": prices[0]["date"] if prices else None,
+        "sessions": sessions,
+        "recent": 0 < sessions < limits.RISK["recent_listing_sessions"],
+    }
+
+
+def _to_usd(bundle: dict, currency: str | None) -> tuple[float | None, str]:
+    """Factor from the local currency to USD, through BRL (local/BRL / USD/BRL)."""
+    local, usd = bundle.get("fx_local_brl"), bundle.get("fx_usd_brl")
+    if not local or not usd or not usd.get("value"):
+        return None, ""
+    factor = local["value"] / usd["value"]
+    return factor, f"converted from {currency} to US$ at {factor:.4g}"

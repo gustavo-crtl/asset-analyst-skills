@@ -13,8 +13,12 @@ The prompt gives you the absolute path of a JSON file produced by
 
 ## What to write
 
-Use only `technical`, `price`, `currency`, `price_date`, `price_timezone` and
-the checks of categories `trend` and `price_risk`.
+Use only `technical`, `price`, `currency`, `price_date`, `price_timezone`,
+`listing` and the checks of categories `trend` and `price_risk`.
+
+When `listing.recent` is true, start by saying the asset has traded only since
+`listing.first_date` (`listing.sessions` sessions), so most indicators are not
+meaningful yet; then give only what is available.
 
 1. Returns: 1, 3, 6 and 12 months and year to date (`return_1m` … `return_ytd`),
    in one short line or a small table.
