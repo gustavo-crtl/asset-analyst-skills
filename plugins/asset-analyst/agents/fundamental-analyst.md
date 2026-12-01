@@ -42,7 +42,9 @@ price), `total_12m`, `months_paid_12m`, `growth_12m` (vs the 12 months
 before), payout (companies) and stability (FIIs). When `dividends.b3` exists,
 give the share paid as JCP (`jcp_share_12m`; amounts are gross and income tax
 is withheld on JCP, rate not stated) and any `announced` payment with its
-record and payment dates. For FIIs, explain the CDI
+record and payment dates. When `dividends.added_from_b3` is not empty, say
+that those payments came from the official B3 list because Yahoo was missing
+them; they are already counted in every income figure. For FIIs, explain the CDI
 comparison in the check's `rule`: FII income is tax-exempt for individuals in
 Brazil and CDI pays at least 15% income tax, so 0.85 × CDI is the break-even.
 `profile.yield_on_nav_12m` is measured on NAV, not on price. Give the

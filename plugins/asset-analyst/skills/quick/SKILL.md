@@ -31,7 +31,14 @@ See `${CLAUDE_PLUGIN_ROOT}/references/checks-guide.md` if a field is unclear.
 ```text
 <TICKER> · <name> · <type>
 <price> <currency> (<price_date>) · 1m <x%> · 12m <y%> · YTD <z%>
+12m with dividends <w%>                      (only when the asset paid dividends)
+<technical.sparkline_12m> (last 12 months, low to high)
 ```
+
+The first line of returns is the price change (`return_*`). The "with
+dividends" figure is `technical.total_return_12m` (dividends reinvested);
+show it only when `dividends.total_12m` is above zero, and label both so the
+reader can tell them apart. Skip the sparkline line when it is null.
 
 Then a table with the 5 or 6 most telling metrics for the type:
 

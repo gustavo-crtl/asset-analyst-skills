@@ -85,7 +85,14 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
     is_crypto = kind == kinds.CRYPTO
     technical = indicators.technical(prices, crypto=is_crypto)
     price = technical["last_close"]
-    dividends = indicators.dividends(market.get("dividends") or [], price, technical["last_date"])
+    # Yahoo can miss a B3 payment; the official list fills the gap before any
+    # dividend figure or total return is computed.
+    dividend_events, added_from_b3 = indicators.merge_b3_dividends(
+        market.get("dividends") or [], bundle.get("b3_dividends"), technical["last_date"])
+    if not is_crypto:
+        technical.update(indicators.total_returns(prices, dividend_events))
+    dividends = indicators.dividends(dividend_events, price, technical["last_date"])
+    dividends["added_from_b3"] = added_from_b3
     fundamentals = bundle.get("fundamentals") or {}
     fundamentals_source = fundamentals.get("source", price_source)
     cdi = (bundle.get("cdi") or {}).get("value")
@@ -140,7 +147,7 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
     topics = list(CONTEXT_TOPICS["bond_etf"] if profile.get("fixed_income") else CONTEXT_TOPICS.get(kind, []))
     if bundle.get("b3_dividends"):
         dividends["b3"] = indicators.b3_dividends(bundle["b3_dividends"], technical["last_date"], dividends.get("total_12m"))
-        warnings += _b3_warnings(dividends["b3"])
+        warnings += _b3_warnings(dividends["b3"], added_from_b3)
         if dividends["b3"].get("jcp_share_12m"):
             topics.append("current income tax withheld on JCP (juros sobre capital próprio)")
     listing = _listing(prices)
@@ -216,12 +223,19 @@ def _bond_trend_is_info(checks: list) -> None:
             check.note = "bond fund: the price moves with interest rates and payouts, not a trend"
 
 
-def _b3_warnings(b3: dict) -> list[str]:
+def _b3_warnings(b3: dict, added_from_b3: list[dict]) -> list[str]:
     warnings = []
+    if added_from_b3:
+        dates = ", ".join(event["record_date"] for event in added_from_b3)
+        warnings.append(
+            f"Yahoo is missing {len(added_from_b3)} payment(s) listed by the B3 (record dates {dates}); "
+            "they were added to the dividend series, so yield, months paid and total return include them"
+        )
     if b3.get("matches_yahoo") is False:
         warnings.append(
-            f"12-month dividends differ by {b3['yahoo_gap']:+.1%} between Yahoo and the B3 list "
-            "(a payment near the edge of the window, or one source missing a payment)"
+            f"12-month dividends differ by {b3['yahoo_gap']:+.1%} between the dividend series and the B3 list "
+            "(the series dates payments by ex-date and the B3 by record date, so a payment near the edge "
+            "of the window can fall on different sides)"
         )
     if b3.get("amortization_12m"):
         warnings.append("the fund paid amortization (return of capital) in the last 12 months; it is not counted as income")

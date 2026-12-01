@@ -114,6 +114,51 @@ def average_traded_value(prices: list[dict], sessions: int = 63) -> float | None
     return sum(point["close"] * point["volume"] for point in recent) / len(recent)
 
 
+def _total_return_since(prices: list[dict], dividends: list[dict], start_day: dt.date) -> float | None:
+    """Price change plus dividends reinvested at the close of each ex-date,
+    the idea behind an "adjusted price" (cotação ajustada)."""
+    start_close = close_on_or_before(prices, start_day)
+    if not start_close:
+        return None
+    end_day = _date(prices[-1]["date"])
+    shares = 1.0
+    for event in dividends:
+        day = _date(event["date"])
+        if start_day < day <= end_day:
+            close = close_on_or_before(prices, day)
+            if close:
+                shares *= 1 + event["amount"] / close
+    return prices[-1]["close"] * shares / start_close - 1
+
+
+def total_returns(prices: list[dict], dividends: list[dict]) -> dict[str, float | None]:
+    """Total return over the same periods as the price returns."""
+    keys = ("total_return_1m", "total_return_3m", "total_return_6m", "total_return_12m", "total_return_ytd")
+    if not prices:
+        return dict.fromkeys(keys)
+    end = _date(prices[-1]["date"])
+    starts = [end - dt.timedelta(days=days) for days in (30, 91, 182, 365)] + [dt.date(end.year - 1, 12, 31)]
+    return {key: _total_return_since(prices, dividends, start) for key, start in zip(keys, starts)}
+
+
+SPARK_BARS = "▁▂▃▄▅▆▇█"
+
+
+def sparkline(prices: list[dict], width: int = 24) -> str | None:
+    """The shape of the last year in one line of text: the last close of each
+    of `width` equal slices of the year, scaled from the lowest to the highest."""
+    year = last_year(prices)
+    if len(year) < width:
+        return None
+    size = len(year) / width
+    closes = [year[min(len(year) - 1, int((index + 1) * size) - 1)]["close"] for index in range(width)]
+    low, high = min(closes), max(closes)
+    if high == low:
+        return SPARK_BARS[3] * width
+    top = len(SPARK_BARS) - 1
+    return "".join(SPARK_BARS[round((close - low) / (high - low) * top)] for close in closes)
+
+
 def technical(prices: list[dict], crypto: bool = False) -> dict[str, Any]:
     closes = [point["close"] for point in prices]
     last = closes[-1] if closes else None
@@ -140,6 +185,7 @@ def technical(prices: list[dict], crypto: bool = False) -> dict[str, Any]:
         "high_52w": max(point["close"] for point in year) if year else None,
         "low_52w": min(point["close"] for point in year) if year else None,
         "avg_daily_traded_value_3m": None if crypto else average_traded_value(prices),
+        "sparkline_12m": sparkline(prices),
     }
 
 
@@ -213,6 +259,64 @@ def shares_for_income(monthly_income: float, last_amount: float) -> int:
 
 # Above this gap between Yahoo's and the B3's 12-month totals the report warns.
 B3_CROSS_CHECK_TOLERANCE = 0.05
+# Yahoo dates a B3 payment by its ex-date, the trading day after the record
+# date (data com); holidays can push it a few days further.
+EX_DATE_WINDOW_DAYS = 10
+
+
+def _share_adjusted(event: dict, share_events: list[dict]) -> float:
+    """B3 amount in today's shares: Yahoo divides past payments by later
+    bonus shares and splits, so the B3 amounts are divided the same way."""
+    amount = event["amount"]
+    for share_event in share_events:
+        if share_event["record_date"] > event["record_date"]:
+            amount /= share_event["multiplier"]
+    return amount
+
+
+def _next_weekday(day: dt.date) -> dt.date:
+    day += dt.timedelta(days=1)
+    while day.weekday() >= 5:
+        day += dt.timedelta(days=1)
+    return day
+
+
+def merge_b3_dividends(yahoo_events: list[dict], b3: dict | None,
+                       last_date: str | None) -> tuple[list[dict], list[dict]]:
+    """Yahoo's dividend series plus the B3 payments it is missing.
+
+    Yahoo sometimes drops a payment (GARE11 lost December 2025), which lowers
+    the 12-month yield and the count of months paid. Each B3 record date is
+    matched to a Yahoo payment dated up to EX_DATE_WINDOW_DAYS later; a B3
+    payment with no match is added on the estimated ex-date (the next weekday).
+    Returns (merged series, payments added). Amortization is not income and
+    is never added.
+    """
+    if not b3 or not last_date:
+        return list(yahoo_events), []
+    end = _date(last_date)
+    share_events = b3.get("share_events") or []
+    by_record_date: dict[str, float] = {}
+    for event in b3.get("events") or []:
+        if event["type"] == "amortization" or _date(event["record_date"]) > end:
+            continue
+        by_record_date[event["record_date"]] = by_record_date.get(event["record_date"], 0) + _share_adjusted(event, share_events)
+
+    used: set[int] = set()
+    added = []
+    for record_date, amount in sorted(by_record_date.items()):
+        start = _date(record_date)
+        match = next((index for index, event in enumerate(yahoo_events) if index not in used
+                      and start <= _date(event["date"]) <= start + dt.timedelta(days=EX_DATE_WINDOW_DAYS)), None)
+        if match is not None:
+            used.add(match)
+            continue
+        ex_date = _next_weekday(start)
+        if ex_date <= end:
+            added.append({"date": ex_date.isoformat(), "amount": amount, "record_date": record_date, "source": "B3"})
+    merged = sorted(list(yahoo_events) + [{"date": event["date"], "amount": event["amount"]} for event in added],
+                    key=lambda event: event["date"])
+    return merged, added
 
 
 def b3_dividends(b3: dict, last_date: str | None, yahoo_total_12m: float | None) -> dict[str, Any]:
@@ -230,11 +334,7 @@ def b3_dividends(b3: dict, last_date: str | None, yahoo_total_12m: float | None)
     share_events = b3.get("share_events") or []
 
     def adjusted(event: dict) -> float:
-        amount = event["amount"]
-        for share_event in share_events:
-            if share_event["record_date"] > event["record_date"]:
-                amount /= share_event["multiplier"]
-        return amount
+        return _share_adjusted(event, share_events)
 
     events = b3.get("events") or []
     trailing = [event for event in events if one_year < _date(event["record_date"]) <= end

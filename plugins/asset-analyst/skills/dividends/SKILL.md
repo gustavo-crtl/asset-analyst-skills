@@ -33,7 +33,9 @@ variation_coefficient, monthly_payment_estimate and its basis, magic_number),
 requested, and `fii_yield_on_nav_12m` for FIIs. For B3 stocks and FIIs,
 `summary.b3` has the official B3 list: `by_type_12m` (dividend, jcp, income),
 `jcp_share_12m`, `announced` (approved, not yet paid), `amortization_12m` and
-`matches_yahoo`.
+`matches_yahoo`. `summary.added_from_b3` lists payments that Yahoo was missing
+and were taken from the B3 list; they are already in every figure and in
+`by_month`.
 
 ## 2. Answer
 
@@ -48,7 +50,9 @@ requested, and `fii_yield_on_nav_12m` for FIIs. For B3 stocks and FIIs,
 5. When `summary.b3` exists: the split between dividends and JCP (amounts are
    gross; say that income tax is withheld on JCP, without stating a rate), and
    the announced payments with record date (data com) and payment date. If
-   `matches_yahoo` is false, mention the gap shown in the warnings.
+   `added_from_b3` is not empty, say in one line that those payments came from
+   the official B3 list because Yahoo did not have them. If `matches_yahoo` is
+   false, mention the gap shown in the warnings.
 6. With `--shares`: the income of the 12 months and the monthly average for
    that position.
 7. With `--income`: shares and capital needed for that monthly income at the

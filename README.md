@@ -70,14 +70,14 @@ Scores go from 0 to 10 **per category** (valuation, profitability, debt, growth,
 | Source | Used for |
 |--------|----------|
 | [Yahoo Finance](https://finance.yahoo.com) (public endpoints) | Prices, two years of history, dividends, company ratios, ETF data |
-| [B3, listed companies](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm) (public endpoints) | Official cash payments of the last 12 months by type (dividend, JCP, FII income, amortization), record date, payments announced but not yet paid, bonus shares and splits; also a cross-check of Yahoo's 12-month total |
+| [B3, listed companies](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm) (public endpoints) | Official cash payments of the last 12 months by type (dividend, JCP, FII income, amortization), record date, payments announced but not yet paid, bonus shares and splits; also fills payments missing from Yahoo's history and cross-checks the 12-month total |
 | [CVM open data](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) | Official monthly FII reports: NAV per share, holders, fees, holdings |
 | [Banco Central do Brasil, SGS](https://www3.bcb.gov.br/sgspub) | Selic target (432), CDI (4389), IPCA (433, 13522), USD/BRL (10813) |
 | [CoinGecko](https://www.coingecko.com) | Crypto in reais, market cap rank, all-time high |
 | [brapi.dev](https://brapi.dev) | Optional backup for B3 prices, only with your own `BRAPI_TOKEN` |
 | Web search (by the context agent) | News, material facts, FII management reports, ETF fees, tax rules, always linked |
 
-Some data problems are handled on purpose: dividend yield is computed from the payment history (Yahoo mixes percent and fraction), FII P/VP uses the CVM's NAV (Yahoo's book value can be years old), BDR ratios use the origin company (Yahoo mixes reais and dollars), and irregular payers use the 12-month average in income math (a bank's small monthly JCP would otherwise look like its whole dividend). Yahoo's 12-month dividends are checked against the B3 list, after adjusting for bonus shares and splits; a gap above 5% becomes a warning.
+Some data problems are handled on purpose: dividend yield is computed from the payment history (Yahoo mixes percent and fraction), FII P/VP uses the CVM's NAV (Yahoo's book value can be years old), BDR ratios use the origin company (Yahoo mixes reais and dollars), and irregular payers use the 12-month average in income math (a bank's small monthly JCP would otherwise look like its whole dividend). Yahoo sometimes drops a payment (GARE11 lost December 2025, which turned 12 monthly payments into 11 and a 12.1% yield into 11.1%), so each B3 record date is matched to a Yahoo payment and the missing ones are added, adjusted for bonus shares and splits. Returns are shown both as price change and as total return, with dividends reinvested: for an FII the price falls on every ex-date, so the price alone understates what holders earned.
 
 To check a number by hand, compare with an independent site such as Investidor10 or Status Invest. They are not used by the scripts: they have no public API, and reading their pages automatically would be fragile and could break their terms of use. Google Finance has no API either.
 
@@ -196,7 +196,7 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 179 tests, no network
+.venv/Scripts/python -m pytest -q               # 197 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 claude plugin validate .                        # check the marketplace and plugin manifests
@@ -257,7 +257,7 @@ As respostas saem no idioma da pergunta.
 - **FII:** o P/VP usa o valor patrimonial **oficial da CVM**; o DY é comparado a **0,85 × CDI** (o ponto de equilíbrio com o CDI depois do IR de 15%); o tipo (papel, tijolo, FoF ou híbrido) sai da carteira do fundo, não do segmento declarado.
 - **BDR:** os indicadores são da empresa de origem (AAPL34 → AAPL), e a liquidez e os proventos ficam em reais.
 - **Ações de fora do Brasil:** ações de outras bolsas (`SAP.DE`, `7203.T`) usam faixas próprias e, na carteira, são convertidas para reais. ADRs de empresas brasileiras (PBR, VALE) indicam o ticker da B3. Ações com menos de 60 pregões (IPO recente) não recebem nota de risco de preço.
-- **Proventos da B3:** a lista oficial separa dividendo de JCP, mostra os pagamentos já anunciados e confere o total de 12 meses do Yahoo (com ajuste de bonificações e desdobramentos). Para conferir à mão, use um site como o Investidor10: ele não entra no código, por não ter API pública.
+- **Proventos da B3:** a lista oficial separa dividendo de JCP, mostra os pagamentos já anunciados e completa os pagamentos que faltam no histórico do Yahoo (com ajuste de bonificações e desdobramentos). Os retornos aparecem como variação do preço e como retorno total, com os proventos reinvestidos, como a "cotação ajustada". Para conferir à mão, use um site como o Investidor10: ele não entra no código, por não ter API pública.
 - **Magic Number e meta de renda:** usa o último provento quando os pagamentos são regulares e a média de 12 meses quando não são (um banco que paga JCP mensal pequeno e extras grandes enganaria a conta).
 - **IR:** as regras não ficam fixas no código. Quando você escreve em português, o agente de contexto confirma os temas em fontes oficiais e cita o link.
 

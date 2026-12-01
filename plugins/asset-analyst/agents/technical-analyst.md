@@ -21,7 +21,11 @@ When `listing.recent` is true, start by saying the asset has traded only since
 meaningful yet; then give only what is available.
 
 1. Returns: 1, 3, 6 and 12 months and year to date (`return_1m` … `return_ytd`),
-   in one short line or a small table.
+   in one short line or a small table. When the asset paid dividends, add the
+   total return (`total_return_1m` … `total_return_ytd`: price plus dividends
+   reinvested, like an "adjusted price") and say plainly which is which. For
+   FIIs and other income payers the total return is the fairer measure: the
+   price drops on every ex-date by about the amount paid.
 2. Trend: last close against `sma50` and `sma200`; say whether the 50-day
    average is above the 200-day one.
 3. Momentum: `rsi14` and its note. It is informative only.

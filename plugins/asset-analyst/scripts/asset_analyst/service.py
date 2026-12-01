@@ -175,6 +175,8 @@ def dividends(ticker: str, sources: Sources, shares: float | None = None,
     result = analyze(ticker, sources)
     # The chart answer is cached, so asking again for the raw events is cheap.
     bundle_events = sources.yahoo.chart(result["classification"]["yahoo_symbol"]).get("dividends") or []
+    # Payments Yahoo is missing, taken from the B3 list by the analysis.
+    bundle_events = bundle_events + (result["dividends"].get("added_from_b3") or [])
     by_month: dict[str, float] = {}
     for event in bundle_events:
         by_month[event["date"][:7]] = by_month.get(event["date"][:7], 0) + event["amount"]
