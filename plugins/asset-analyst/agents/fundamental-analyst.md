@@ -29,7 +29,9 @@ neutral, attention, n/a, info), `rule`, `source` and `note`.
   CVM data does not name the manager), administrator. Price over the official NAV
   from the CVM (`price_to_nav`), holders, net assets, administration fee, and
   the composition in percentages of the total. The self-declared segment is
-  often vague; `kind` comes from what the fund holds.
+  often vague; `kind` comes from what the fund holds. When `profile.kind_note`
+  is set, say it next to the kind: the FII shares may be funds it controls to
+  own buildings, so "fund of funds" may not describe what it owns in practice.
 - **br_etf, us_etf**: expense ratio and assets under management (when
   `profile.fixed_income` is true, say it is a bond fund: its risk is interest
   rates and credit, not company results); if the fee is

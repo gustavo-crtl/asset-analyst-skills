@@ -57,6 +57,11 @@ CONTEXT_TOPICS = {
     ],
     kinds.CRYPTO: ["regulatory and security news", "protocol events (upgrades, unlocks, halvings)"],
 }
+# Added for FIIs with many FII shares: the CVM data cannot tell the two cases apart.
+FII_HOLDING_TOPIC = (
+    "whether the FII shares the fund holds are FIIs it controls to own buildings (holding structure) "
+    "or listed FIIs bought on the exchange, and the real split by segment, in the latest management report"
+)
 
 
 # Extra topics when the asset started trading less than about a year ago.
@@ -145,6 +150,8 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
 
     warnings = list(bundle.get("warnings", []))
     topics = list(CONTEXT_TOPICS["bond_etf"] if profile.get("fixed_income") else CONTEXT_TOPICS.get(kind, []))
+    if profile.get("kind_note"):
+        topics.append(FII_HOLDING_TOPIC)
     if bundle.get("b3_dividends"):
         dividends["b3"] = indicators.b3_dividends(bundle["b3_dividends"], technical["last_date"], dividends.get("total_12m"))
         warnings += _b3_warnings(dividends["b3"], added_from_b3)

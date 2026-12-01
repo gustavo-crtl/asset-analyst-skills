@@ -13,16 +13,30 @@ BRICK = "brick"            # tijolo: owns buildings
 FUND_OF_FUNDS = "fund_of_funds"
 HYBRID = "hybrid"
 MANAGEMENT_STYLE = {"ativa": "active", "passiva": "passive"}
+# From this share of FII shares on, the kind may hide a holding structure.
+FII_SHARES_NOTE_MIN = 0.3
+FII_SHARES_NOTE = (
+    "{share:.0%} of the holdings are shares of other FIIs. The CVM report does not tell listed FIIs "
+    "bought on the exchange from FIIs the fund controls to own buildings (a holding structure, as in "
+    "GARE11); in the second case the fund is brick in practice. Check the latest management report."
+)
 
 
-def fund_kind(composition: dict | None) -> str | None:
-    """Brick, paper, fund of funds or hybrid, from what the fund holds."""
+def _shares(composition: dict | None) -> dict | None:
+    """Each holding as a fraction of the total, or None without data."""
     if not composition:
         return None
     total = sum(value for value in composition.values() if value and value > 0)
     if not total:
         return None
-    share = {key: (value or 0) / total for key, value in composition.items()}
+    return {key: (value or 0) / total for key, value in composition.items()}
+
+
+def fund_kind(composition: dict | None) -> str | None:
+    """Brick, paper, fund of funds or hybrid, from what the fund holds."""
+    share = _shares(composition)
+    if share is None:
+        return None
     if share.get("cri", 0) + share.get("lci", 0) >= 0.6:
         return PAPER
     if share.get("real_estate", 0) + share.get("real_estate_companies", 0) >= 0.6:
@@ -109,8 +123,10 @@ def fii_profile(report: dict | None) -> dict:
     if not report:
         return {}
     history = [item["value"] for item in report.get("dividend_yield_history") or [] if item["value"] is not None]
+    fii_share = (_shares(report.get("composition")) or {}).get("fii_shares", 0)
     return {
         "kind": fund_kind(report.get("composition")),
+        "kind_note": FII_SHARES_NOTE.format(share=fii_share) if fii_share >= FII_SHARES_NOTE_MIN else None,
         "segment": report.get("segment"),
         # CVM's Tipo_Gestao is the style (Ativa/Passiva), not the manager's name.
         "management_style": MANAGEMENT_STYLE.get((report.get("management") or "").strip().lower(), report.get("management")),
