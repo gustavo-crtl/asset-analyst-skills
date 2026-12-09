@@ -6,6 +6,8 @@ A Claude Code plugin that analyzes **Brazilian and global assets with real marke
 
 *`/asset-analyst:quick MXRF11` in Portuguese: price over the official NAV from the CVM, dividend yield against the CDI, fund type from its holdings, sources and disclaimer.*
 
+**Blog post:** [How to analyze stocks and REITs in Claude Code with real data](https://gustavojuvencio.com/en/blog/asset-analyst-stock-analysis-with-claude-code/) ([em português](https://gustavojuvencio.com/blog/asset-analyst-analise-de-ativos-com-claude-code/)). More projects at [gustavojuvencio.com](https://gustavojuvencio.com).
+
 ## Why
 
 Language models are good at explaining finance and bad at remembering prices. Research tools built only on web search mix stale numbers, inconsistent units and guesses. Brazilian investors also need checks that global tools ignore: FIIs, the CDI benchmark, the "magic number", BDRs priced in reais.
@@ -232,6 +234,8 @@ Independent project, not affiliated with or endorsed by Anthropic, B3, the CVM, 
 ## 🇧🇷 Português
 
 Plugin do Claude Code que analisa **ações da B3, FIIs, ETFs, BDRs, ações e ETFs dos EUA, ações de outras bolsas (Europa, Ásia, Canadá) e cripto** com dados reais. Os números vêm de APIs e são calculados em Python; o Claude só explica. Cada número tem fonte e data, e o plugin **nunca diz para comprar ou vender**.
+
+**Post no blog:** [Como analisar ações e FIIs no Claude Code com dados reais](https://gustavojuvencio.com/blog/asset-analyst-analise-de-ativos-com-claude-code/). Outros projetos em [gustavojuvencio.com](https://gustavojuvencio.com).
 
 ### Por quê
 
