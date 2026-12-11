@@ -127,39 +127,81 @@ class CvmFiiClient:
         for year in reversed(years):  # older first, so newer filings overwrite
             complements.update(_latest_versions([r for r in year.complement if r["CNPJ_Fundo_Classe"] == cnpj]))
             holdings.update(_latest_versions([r for r in year.holdings if r["CNPJ_Fundo_Classe"] == cnpj]))
-        if not complements:
-            return None
+        return _build_report(general, complements, holdings)
 
-        months = sorted(complements)
-        last = complements[months[-1]]
-        last_holdings = holdings.get(months[-1], {})
-        composition = {
-            name: sum(_number(last_holdings.get(column)) or 0 for column in columns)
-            for name, columns in HOLDINGS.items()
-        }
-        return {
-            "name": general.get("Nome_Fundo_Classe"),
-            "cnpj": cnpj,
-            "isin": general.get("Codigo_ISIN"),
-            "segment": general.get("Segmento_Atuacao") or None,
-            "mandate": general.get("Mandato") or None,
-            "management": general.get("Tipo_Gestao") or None,
-            "administrator": general.get("Nome_Administrador"),
-            "reference_month": months[-1],
-            "filed_on": general.get("Data_Entrega"),
-            "nav_per_share": _number(last.get("Valor_Patrimonial_Cotas")),
-            "net_assets": _number(last.get("Patrimonio_Liquido")),
-            "total_assets": _number(last.get("Valor_Ativo")),
-            "shares": _number(last.get("Cotas_Emitidas")),
-            "holders": _number(last.get("Total_Numero_Cotistas")),
-            "admin_fee_month": _number(last.get("Percentual_Despesas_Taxa_Administracao")),
-            "dividend_yield_month": _number(last.get("Percentual_Dividend_Yield_Mes")),
-            "dividend_yield_history": [
-                {"month": month, "value": _number(complements[month].get("Percentual_Dividend_Yield_Mes"))}
-                for month in months[-12:]
-            ],
-            "composition": composition,
-            "total_invested": _number(last_holdings.get("Total_Investido")),
-            "source": SOURCE,
-            "as_of": months[-1],
-        }
+    def catalog(self) -> list[dict[str, Any]]:
+        """The report of every FII with listed shares (ISIN type CTF).
+
+        Reads each file once and groups the rows by fund, instead of calling
+        report() hundreds of times. The ticker is the ISIN root plus "11", the
+        usual code of FII shares; funds whose shares do not trade on the B3
+        also file reports, so a ticker here is not proof of a listing.
+        """
+        years = self._recent_years()
+        general_by_root: dict[str, dict[str, str]] = {}
+        complements: dict[str, list[dict[str, str]]] = {}
+        holdings: dict[str, list[dict[str, str]]] = {}
+        for year in reversed(years):  # older first, so newer rows win
+            for row in year.general:
+                isin = row.get("Codigo_ISIN", "")
+                # B3 codes are four letters; roots such as "0EBI" belong to
+                # share classes that never trade.
+                if isin[6:9] != "CTF" or not isin[2:6].isalpha():
+                    continue
+                current = general_by_root.get(isin[2:6])
+                if current is None or row.get("Data_Referencia", "") >= current.get("Data_Referencia", ""):
+                    general_by_root[isin[2:6]] = row
+            for row in year.complement:
+                complements.setdefault(row["CNPJ_Fundo_Classe"], []).append(row)
+            for row in year.holdings:
+                holdings.setdefault(row["CNPJ_Fundo_Classe"], []).append(row)
+
+        reports = []
+        for root, general in sorted(general_by_root.items()):
+            cnpj = general["CNPJ_Fundo_Classe"]
+            report = _build_report(general, _latest_versions(complements.get(cnpj, [])),
+                                   _latest_versions(holdings.get(cnpj, [])))
+            if report:
+                report["ticker"] = f"{root}11"
+                reports.append(report)
+        return reports
+
+
+def _build_report(general: dict[str, str], complements: dict[str, dict[str, str]],
+                  holdings: dict[str, dict[str, str]]) -> dict[str, Any] | None:
+    """One fund's report from its rows, already reduced to one per month."""
+    if not complements:
+        return None
+    months = sorted(complements)
+    last = complements[months[-1]]
+    last_holdings = holdings.get(months[-1], {})
+    composition = {
+        name: sum(_number(last_holdings.get(column)) or 0 for column in columns)
+        for name, columns in HOLDINGS.items()
+    }
+    return {
+        "name": general.get("Nome_Fundo_Classe"),
+        "cnpj": general["CNPJ_Fundo_Classe"],
+        "isin": general.get("Codigo_ISIN"),
+        "segment": general.get("Segmento_Atuacao") or None,
+        "mandate": general.get("Mandato") or None,
+        "management": general.get("Tipo_Gestao") or None,
+        "administrator": general.get("Nome_Administrador"),
+        "reference_month": months[-1],
+        "filed_on": general.get("Data_Entrega"),
+        "nav_per_share": _number(last.get("Valor_Patrimonial_Cotas")),
+        "net_assets": _number(last.get("Patrimonio_Liquido")),
+        "total_assets": _number(last.get("Valor_Ativo")),
+        "shares": _number(last.get("Cotas_Emitidas")),
+        "holders": _number(last.get("Total_Numero_Cotistas")),
+        "admin_fee_month": _number(last.get("Percentual_Despesas_Taxa_Administracao")),
+        "dividend_yield_month": _number(last.get("Percentual_Dividend_Yield_Mes")),
+        "dividend_yield_history": [
+            {"month": month, "value": _number(complements[month].get("Percentual_Dividend_Yield_Mes"))}
+            for month in months[-12:]
+        ],
+        "composition": composition,
+        "total_invested": _number(last_holdings.get("Total_Investido")),
+        "source": SOURCE,
+        "as_of": months[-1],
+    }

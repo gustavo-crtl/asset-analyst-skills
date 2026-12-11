@@ -30,6 +30,7 @@ No API keys, no brokerage account and no Python packages are needed: only Python
 | `portfolio` | Reviews a CSV of holdings: allocation by type, currency and sector, concentration, projected income, gain over the average price, gap to an income goal | `/asset-analyst:portfolio my-portfolio.csv` |
 | `macro` | Selic, CDI, IPCA and USD/BRL from the Banco Central, plus the real interest rate and the CDI after income tax | `/asset-analyst:macro` |
 | `chart` | Interactive price chart saved as one HTML file that opens offline: 1 month to 5 years, 200-day average, dividend marks, price or adjusted price with dividends, and a second asset in base 100 | `/asset-analyst:chart MXRF11 vs HGLG11` |
+| `screen` | Filters a list of tickers, or every FII in the CVM reports, by category scores, FII kind and segment, and attention flags; alphabetical table with the reason for each exclusion, no ranking | `/asset-analyst:screen paper FIIs with income score 7+` |
 
 Skills answer in the language of your request. Claude also picks them automatically when you ask things like "how is HGLG11 doing?".
 
@@ -130,7 +131,10 @@ Optional: set `BRAPI_TOKEN` to use brapi.dev as a backup source for B3 prices.
 /asset-analyst:portfolio carteira.csv income goal R$ 3,000
 /asset-analyst:macro
 /asset-analyst:chart PETR4 vs VALE3
+/asset-analyst:screen logistics brick FIIs, income 7+, no valuation warning
 ```
+
+`screen` accepts up to 30 tickers, or `--all-fiis`: the CVM monthly reports the plugin already downloads are filtered offline by kind, segment and number of holders (10,000 by default), and the 40 largest funds that pass are analyzed, about a second each. The table is alphabetical on purpose. Funds in the CVM reports whose shares do not trade on the B3 show up as errors.
 
 `chart` writes `asset-reports/<TICKER>-chart.html`: a single file with the data and a small script inside, no internet needed to open it. The "with dividends" line reinvests each payment at the ex-date close and ends at today's price, so its change over any period is the same total return the other skills report. A link ending in `#5y-adj` opens the page on five years with dividends.
 
@@ -172,9 +176,10 @@ python plugins/asset-analyst/scripts/aa.py dividends ITUB4 --income 500
 python plugins/asset-analyst/scripts/aa.py portfolio examples/portfolio-example.csv --income 1000
 python plugins/asset-analyst/scripts/aa.py macro
 python plugins/asset-analyst/scripts/aa.py chart MXRF11 --vs HGLG11 --lang en --out mxrf11.html
+python plugins/asset-analyst/scripts/aa.py screen --all-fiis --kind paper --min-score income=7 --no-attention valuation
 ```
 
-Every command prints JSON; `--out FILE` saves it and prints a short receipt. For `chart`, `--out` is the HTML page. Exit codes: 2 unknown ticker, 3 a required source failed, 4 invalid CSV.
+Every command prints JSON; `--out FILE` saves it and prints a short receipt. For `chart`, `--out` is the HTML page. Exit codes: 2 unknown ticker, 3 a required source failed, 4 invalid CSV, 5 invalid screen request.
 
 ## Project structure
 
@@ -182,7 +187,7 @@ Every command prints JSON; `--out FILE` saves it and prints a short receipt. For
 .claude-plugin/marketplace.json        marketplace (this repository)
 plugins/asset-analyst/
   .claude-plugin/plugin.json
-  skills/<analyze|quick|compare|dividends|portfolio|macro|chart>/SKILL.md
+  skills/<analyze|quick|compare|dividends|portfolio|macro|chart|screen>/SKILL.md
   agents/                              technical, fundamental, risk, context-researcher
   references/                          writing rules, checks guide, report template, BR tax topics
   scripts/aa.py                        command line, JSON output
@@ -194,6 +199,7 @@ plugins/asset-analyst/
     checks/                            rules per asset type + thresholds.py
     analysis.py, portfolio.py, service.py
     chart.py                           5-year series, adjusted price, HTML page
+    screen.py                          filters by score, FII pre-filter on the CVM reports
 examples/portfolio-example.csv
 tests/                                 offline tests with recorded API answers
 docs/demo.gif

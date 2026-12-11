@@ -9,11 +9,13 @@ Usage:
     python aa.py portfolio my-portfolio.csv [--income 3000]
     python aa.py macro
     python aa.py chart PETR4 [--vs VALE3] [--lang en] [--out asset-reports/PETR4-chart.html]
+    python aa.py screen HGLG11 KNRI11 MXRF11 --min-score income=7 --kind brick
+    python aa.py screen --all-fiis --kind paper --min-score income=7 --no-attention valuation
 
 Any command accepts --out FILE to save the full JSON and print a short receipt.
 For chart, --out is the HTML page; the receipt is always what gets printed.
 Errors are JSON too, with an "error" key; the exit code is 2 (unknown ticker),
-3 (a required source failed) or 4 (invalid portfolio CSV).
+3 (a required source failed), 4 (invalid portfolio CSV) or 5 (invalid screen).
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from asset_analyst import service
 from asset_analyst.classify import UnknownTicker
 from asset_analyst.net import SourceError
 from asset_analyst.portfolio import PortfolioError
+from asset_analyst.screen import ScreenError
 
 
 def _summarize_series(bundle: dict) -> None:
@@ -73,6 +76,18 @@ def run(argv: list[str], sources=None) -> tuple[int, dict]:
     chart.add_argument("ticker")
     chart.add_argument("--vs", help="second ticker, drawn in base 100 against the first")
     chart.add_argument("--lang", choices=("pt", "en"), default="pt", help="language of the page labels")
+    screen = commands.add_parser("screen", parents=[common], help="filter assets by their category scores")
+    screen.add_argument("tickers", nargs="*")
+    screen.add_argument("--file", help="text file with one ticker per line (or separated by commas)")
+    screen.add_argument("--all-fiis", action="store_true", help="every FII in the CVM monthly reports, pre-filtered offline")
+    screen.add_argument("--type", dest="asset_type", help="keep only this asset type (fii, br_stock, us_etf...)")
+    screen.add_argument("--kind", help="FII kind: brick, paper, fund_of_funds or hybrid")
+    screen.add_argument("--segment", help="with --all-fiis: CVM segment, such as Logistica or Shoppings")
+    screen.add_argument("--min-holders", type=float, help="with --all-fiis: minimum holders (default 10000)")
+    screen.add_argument("--min-score", action="append", metavar="CATEGORY=N", help="minimum 0-10 score; repeat for more")
+    screen.add_argument("--no-attention", action="append", metavar="CATEGORY", help="drop assets with an attention check here")
+    screen.add_argument("--max", type=int, help="how many assets to analyze (default 30, or 40 with --all-fiis)")
+    screen.add_argument("--pause", type=float, default=0.5, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     code, payload = _dispatch(args, sources or service.build_sources())
@@ -103,15 +118,40 @@ def _dispatch(args, sources) -> tuple[int, dict]:
             from asset_analyst import chart
 
             return 0, chart.build(args.ticker, sources, args.vs, args.lang, args.out)
+        if args.command == "screen":
+            return 0, _screen(args, sources)
         if args.command == "portfolio":
             return 0, service.portfolio(args.csv, sources, args.income)
         return 0, service.macro(sources)
+    except ScreenError as error:
+        return 5, {"error": "invalid_screen", "message": str(error)}
     except PortfolioError as error:
         return 4, {"error": "invalid_portfolio", "message": str(error)}
     except UnknownTicker as error:
         return 2, {"error": "unknown_ticker", "message": str(error)}
     except SourceError as error:
         return 3, {"error": "source_failed", "source": error.source, "message": str(error)}
+
+
+def _screen(args, sources) -> dict:
+    from asset_analyst import screen
+
+    tickers = list(args.tickers)
+    if args.file:
+        try:
+            text = Path(args.file).read_text(encoding="utf-8-sig")
+        except OSError as error:
+            raise ScreenError(f"cannot read {args.file}: {error.strerror}") from error
+        tickers += [item for line in text.splitlines() for item in line.replace(";", ",").split(",")
+                    if item.strip() and not item.strip().startswith("#")]
+    return screen.screen(
+        tickers, sources, service.analyze,
+        asset_type=args.asset_type, kind=args.kind,
+        min_scores=screen.parse_min_scores(args.min_score),
+        no_attention=screen.parse_categories(args.no_attention),
+        all_fiis=args.all_fiis, segment=args.segment, min_holders=args.min_holders,
+        limit=args.max, pause=args.pause,
+    )
 
 
 def main() -> None:
