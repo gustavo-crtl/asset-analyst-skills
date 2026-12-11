@@ -29,6 +29,7 @@ No API keys, no brokerage account and no Python packages are needed: only Python
 | `dividends` | 24-month payment history, yield, growth, regularity, magic number and the capital a target monthly income needs | `/asset-analyst:dividends ITUB4 R$ 500/month` |
 | `portfolio` | Reviews a CSV of holdings: allocation by type, currency and sector, concentration, projected income, gain over the average price, gap to an income goal | `/asset-analyst:portfolio my-portfolio.csv` |
 | `macro` | Selic, CDI, IPCA and USD/BRL from the Banco Central, plus the real interest rate and the CDI after income tax | `/asset-analyst:macro` |
+| `chart` | Interactive price chart saved as one HTML file that opens offline: 1 month to 5 years, 200-day average, dividend marks, price or adjusted price with dividends, and a second asset in base 100 | `/asset-analyst:chart MXRF11 vs HGLG11` |
 
 Skills answer in the language of your request. Claude also picks them automatically when you ask things like "how is HGLG11 doing?".
 
@@ -71,7 +72,7 @@ Scores go from 0 to 10 **per category** (valuation, profitability, debt, growth,
 
 | Source | Used for |
 |--------|----------|
-| [Yahoo Finance](https://finance.yahoo.com) (public endpoints) | Prices, two years of history, dividends, company ratios, ETF data |
+| [Yahoo Finance](https://finance.yahoo.com) (public endpoints) | Prices, two years of history (five for `chart`), dividends, company ratios, ETF data |
 | [B3, listed companies](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm) (public endpoints) | Official cash payments of the last 12 months by type (dividend, JCP, FII income, amortization), record date, payments announced but not yet paid, bonus shares and splits; also fills payments missing from Yahoo's history and cross-checks the 12-month total |
 | [CVM open data](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) | Official monthly FII reports: NAV per share, holders, fees, holdings |
 | [Banco Central do Brasil, SGS](https://www3.bcb.gov.br/sgspub) | Selic target (432), CDI (4389), IPCA (433, 13522), USD/BRL (10813) |
@@ -128,7 +129,10 @@ Optional: set `BRAPI_TOKEN` to use brapi.dev as a backup source for B3 prices.
 /asset-analyst:dividends MXRF11 300 shares, I want R$ 1,000 per month
 /asset-analyst:portfolio carteira.csv income goal R$ 3,000
 /asset-analyst:macro
+/asset-analyst:chart PETR4 vs VALE3
 ```
+
+`chart` writes `asset-reports/<TICKER>-chart.html`: a single file with the data and a small script inside, no internet needed to open it. The "with dividends" line reinvests each payment at the ex-date close and ends at today's price, so its change over any period is the same total return the other skills report. A link ending in `#5y-adj` opens the page on five years with dividends.
 
 `analyze` writes `asset-reports/<TICKER>-<date>.md` and keeps the raw data in `asset-reports/data/`. A full analysis takes about a minute and, with four agents and web search, uses noticeably more tokens than `quick`.
 
@@ -167,9 +171,10 @@ python plugins/asset-analyst/scripts/aa.py compare PETR4 PRIO3
 python plugins/asset-analyst/scripts/aa.py dividends ITUB4 --income 500
 python plugins/asset-analyst/scripts/aa.py portfolio examples/portfolio-example.csv --income 1000
 python plugins/asset-analyst/scripts/aa.py macro
+python plugins/asset-analyst/scripts/aa.py chart MXRF11 --vs HGLG11 --lang en --out mxrf11.html
 ```
 
-Every command prints JSON; `--out FILE` saves it and prints a short receipt. Exit codes: 2 unknown ticker, 3 a required source failed, 4 invalid CSV.
+Every command prints JSON; `--out FILE` saves it and prints a short receipt. For `chart`, `--out` is the HTML page. Exit codes: 2 unknown ticker, 3 a required source failed, 4 invalid CSV.
 
 ## Project structure
 
@@ -177,7 +182,7 @@ Every command prints JSON; `--out FILE` saves it and prints a short receipt. Exi
 .claude-plugin/marketplace.json        marketplace (this repository)
 plugins/asset-analyst/
   .claude-plugin/plugin.json
-  skills/<analyze|quick|compare|dividends|portfolio|macro>/SKILL.md
+  skills/<analyze|quick|compare|dividends|portfolio|macro|chart>/SKILL.md
   agents/                              technical, fundamental, risk, context-researcher
   references/                          writing rules, checks guide, report template, BR tax topics
   scripts/aa.py                        command line, JSON output
@@ -188,6 +193,7 @@ plugins/asset-analyst/
     indicators.py                      returns, averages, RSI, volatility, drawdown, dividends
     checks/                            rules per asset type + thresholds.py
     analysis.py, portfolio.py, service.py
+    chart.py                           5-year series, adjusted price, HTML page
 examples/portfolio-example.csv
 tests/                                 offline tests with recorded API answers
 docs/demo.gif

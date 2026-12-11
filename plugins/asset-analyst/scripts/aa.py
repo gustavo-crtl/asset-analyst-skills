@@ -8,8 +8,10 @@ Usage:
     python aa.py dividends MXRF11 [--shares 300] [--income 1000]
     python aa.py portfolio my-portfolio.csv [--income 3000]
     python aa.py macro
+    python aa.py chart PETR4 [--vs VALE3] [--lang en] [--out asset-reports/PETR4-chart.html]
 
 Any command accepts --out FILE to save the full JSON and print a short receipt.
+For chart, --out is the HTML page; the receipt is always what gets printed.
 Errors are JSON too, with an "error" key; the exit code is 2 (unknown ticker),
 3 (a required source failed) or 4 (invalid portfolio CSV).
 """
@@ -67,10 +69,14 @@ def run(argv: list[str], sources=None) -> tuple[int, dict]:
     portfolio.add_argument("csv")
     portfolio.add_argument("--income", type=float, help="target monthly income in BRL")
     commands.add_parser("macro", parents=[common])
+    chart = commands.add_parser("chart", parents=[common], help="write a self-contained HTML price chart")
+    chart.add_argument("ticker")
+    chart.add_argument("--vs", help="second ticker, drawn in base 100 against the first")
+    chart.add_argument("--lang", choices=("pt", "en"), default="pt", help="language of the page labels")
     args = parser.parse_args(argv)
 
     code, payload = _dispatch(args, sources or service.build_sources())
-    if args.out and code == 0:
+    if args.out and code == 0 and args.command != "chart":
         return code, _save(payload, args.out)
     return code, payload
 
@@ -93,6 +99,10 @@ def _dispatch(args, sources) -> tuple[int, dict]:
             return (0 if result["assets"] else 2), result
         if args.command == "dividends":
             return 0, service.dividends(args.ticker, sources, args.shares, args.income)
+        if args.command == "chart":
+            from asset_analyst import chart
+
+            return 0, chart.build(args.ticker, sources, args.vs, args.lang, args.out)
         if args.command == "portfolio":
             return 0, service.portfolio(args.csv, sources, args.income)
         return 0, service.macro(sources)

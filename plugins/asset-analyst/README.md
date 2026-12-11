@@ -10,6 +10,7 @@ Claude Code plugin that analyzes B3 stocks, FIIs (Brazilian REITs), B3 ETFs, BDR
 - `/asset-analyst:dividends <ticker>`: dividend history, yield, magic number, income goal
 - `/asset-analyst:portfolio <file.csv>`: allocation, concentration, projected income, income goal
 - `/asset-analyst:macro`: Selic, CDI, IPCA, USD/BRL, real rate
+- `/asset-analyst:chart <ticker> [vs <ticker>]`: interactive price chart in a local HTML file
 
 ## Setup
 
