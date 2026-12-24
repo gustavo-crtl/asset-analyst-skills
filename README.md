@@ -130,7 +130,7 @@ Optional environment variables:
 
 The skills run in Claude Code. For the regular chat of Claude Desktop, the same data layer is available as a local MCP server with six read-only tools: `analyze_asset`, `quick_look`, `compare_assets`, `dividends`, `portfolio` and `macro`. The four agents, `chart` and `screen` stay in Claude Code.
 
-**Extension:** download `asset-analyst-<version>.mcpb` from the [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases), then in Claude Desktop go to Settings > Extensions > Advanced settings > Install Extension and pick the file. It needs Python 3.10+ on the PATH (`python` on Windows, `python3` elsewhere).
+**Extension:** download `asset-analyst-<version>.mcpb` from the [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases), then in Claude Desktop go to Settings > Desktop app > Extensions (Manage) > Advanced settings > Install Extension and pick the file. It needs Python 3.10+ on the PATH (`python` on Windows, `python3` elsewhere).
 
 **Manual setup:** clone this repository and add the server to `claude_desktop_config.json` (use `python3` outside Windows), then restart Claude Desktop:
 
@@ -319,7 +319,7 @@ Requisito: **Python 3.10+** no PATH como `python3` ou `python`.
 
 Opcional: defina `SEC_USER_AGENT` com o seu nome e e-mail (`Maria Silva maria@example.com`) para incluir os documentos oficiais da SEC nas ações dos EUA: data e link do último 10-K, 10-Q e prospecto, com receita e lucro. A SEC pede essa identificação, e o valor só é enviado a ela. Sem ele, a análise funciona como antes, com um aviso.
 
-**Chat do Claude Desktop:** as skills rodam no Claude Code. Para o chat comum do Desktop, baixe o arquivo `.mcpb` nas [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases) e, no Claude Desktop, vá em Configurações > Extensões > Configurações avançadas > Instalar extensão e escolha o arquivo. É um servidor MCP local, só de leitura, com 6 ferramentas: análise, resumo rápido, comparação, dividendos, carteira e macro. A configuração manual está na seção em inglês. O servidor roda no seu computador, mas o chat vê o que as ferramentas devolvem, inclusive a carteira que você enviar.
+**Chat do Claude Desktop:** as skills rodam no Claude Code. Para o chat comum do Desktop, baixe o arquivo `.mcpb` nas [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases) e, no Claude Desktop, vá em Settings > Desktop app > Extensions (Manage) > Advanced settings > Install Extension e escolha o arquivo. É um servidor MCP local, só de leitura, com 6 ferramentas: análise, resumo rápido, comparação, dividendos, carteira e macro. A configuração manual está na seção em inglês. O servidor roda no seu computador, mas o chat vê o que as ferramentas devolvem, inclusive a carteira que você enviar.
 
 ### Carteira em CSV
 
