@@ -1,0 +1,42 @@
+{
+  "manifest_version": "0.3",
+  "name": "asset-analyst",
+  "display_name": "Asset Analyst",
+  "version": "0.4.0",
+  "description": "Real market data for B3, US and international assets and crypto, with cited sources. Educational: no buy or sell calls.",
+  "author": { "name": "Gustavo Juvencio", "url": "https://gustavojuvencio.com" },
+  "repository": { "type": "git", "url": "https://github.com/gustavo-crtl/asset-analyst-skills" },
+  "license": "MIT",
+  "keywords": ["investing", "stocks", "b3", "fii", "etf", "crypto", "brazil"],
+  "server": {
+    "type": "python",
+    "entry_point": "server/mcp_server.py",
+    "mcp_config": {
+      "command": "python3",
+      "args": ["${__dirname}/server/mcp_server.py"],
+      "env": { "BRAPI_TOKEN": "${user_config.brapi_token}" },
+      "platform_overrides": { "win32": { "command": "python" } }
+    }
+  },
+  "tools": [
+    { "name": "analyze_asset", "description": "Full data and rated checks for one asset" },
+    { "name": "quick_look", "description": "Short snapshot of one asset" },
+    { "name": "compare_assets", "description": "Two to six assets side by side" },
+    { "name": "dividends", "description": "Payment history, yield and income math" },
+    { "name": "portfolio", "description": "Review a CSV of holdings" },
+    { "name": "macro", "description": "Selic, CDI, IPCA and USD/BRL" }
+  ],
+  "compatibility": {
+    "platforms": ["win32", "darwin", "linux"],
+    "runtimes": { "python": ">=3.10" }
+  },
+  "user_config": {
+    "brapi_token": {
+      "type": "string",
+      "title": "brapi.dev token (optional)",
+      "description": "Backup source for B3 prices. Leave blank to use Yahoo Finance only.",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

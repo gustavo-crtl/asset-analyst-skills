@@ -121,6 +121,27 @@ Requirements: **Python 3.10+** on the PATH as `python3` or `python`. Nothing els
 
 Optional: set `BRAPI_TOKEN` to use brapi.dev as a backup source for B3 prices.
 
+### Claude Desktop chat (local MCP server)
+
+The skills run in Claude Code. For the regular chat of Claude Desktop, the same data layer is available as a local MCP server with six read-only tools: `analyze_asset`, `quick_look`, `compare_assets`, `dividends`, `portfolio` and `macro`. The four agents, `chart` and `screen` stay in Claude Code.
+
+**Extension:** download `asset-analyst-<version>.mcpb` from the [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases) and open it with Claude Desktop. It needs Python 3.10+ on the PATH (`python` on Windows, `python3` elsewhere).
+
+**Manual setup:** clone this repository and add the server to `claude_desktop_config.json` (use `python3` outside Windows), then restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "asset-analyst": {
+      "command": "python",
+      "args": ["C:/path/to/asset-analyst-skills/plugins/asset-analyst/scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+Then ask "how is MXRF11 doing?" in the chat. The server runs on your computer, but the chat sees what the tools return, so a portfolio you send to `portfolio` becomes part of the conversation.
+
 ## Usage
 
 ```text
@@ -191,6 +212,7 @@ plugins/asset-analyst/
   agents/                              technical, fundamental, risk, context-researcher
   references/                          writing rules, checks guide, report template, BR tax topics
   scripts/aa.py                        command line, JSON output
+  scripts/mcp_server.py                local MCP server for Claude Desktop's chat
   scripts/asset_analyst/
     net.py, cache.py                   HTTP with retries and certificate fallback, file cache
     classify.py                        ticker → asset type
@@ -201,6 +223,7 @@ plugins/asset-analyst/
     chart.py                           5-year series, adjusted price, HTML page
     screen.py                          filters by score, FII pre-filter on the CVM reports
 examples/portfolio-example.csv
+mcpb/manifest.json                     Claude Desktop extension (built by scripts/build_mcpb.py)
 tests/                                 offline tests with recorded API answers
 docs/demo.gif
 ```
@@ -210,9 +233,10 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 202 tests, no network
+.venv/Scripts/python -m pytest -q               # 250 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
+python scripts/build_mcpb.py                    # build dist/asset-analyst-<version>.mcpb
 claude plugin validate .                        # check the marketplace and plugin manifests
 ```
 
@@ -285,6 +309,8 @@ As respostas saem no idioma da pergunta.
 ```
 
 Requisito: **Python 3.10+** no PATH como `python3` ou `python`.
+
+**Chat do Claude Desktop:** as skills rodam no Claude Code. Para o chat comum do Desktop, baixe o arquivo `.mcpb` nas [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases) e abra com o Claude Desktop. É um servidor MCP local, só de leitura, com 6 ferramentas: análise, resumo rápido, comparação, dividendos, carteira e macro. A configuração manual está na seção em inglês. O servidor roda no seu computador, mas o chat vê o que as ferramentas devolvem, inclusive a carteira que você enviar.
 
 ### Carteira em CSV
 
