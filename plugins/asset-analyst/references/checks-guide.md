@@ -9,6 +9,7 @@
 | `technical` | Returns (`return_1m` … `return_12m`, `return_ytd`: price change), total returns (`total_return_1m` … `total_return_ytd`: price plus dividends reinvested at the ex-date close; absent for crypto), `sparkline_12m` (shape of the last year in text), `sma50`, `sma200`, `rsi14`, `volatility_annual`, `max_drawdown_period` (2 years), `drawdown_from_52w_high`, `avg_daily_traded_value_3m` |
 | `dividends` | `yield_12m`, `total_12m`, `months_paid_12m`, `growth_12m` (vs the 12 months before), `last_amount`, `variation_coefficient`, `magic_number`. B3 stocks and FIIs also get `b3`: `by_type_12m` (dividend, jcp, income), `jcp_share_12m`, `announced` (payments approved but not yet paid), `amortization_12m`, `share_events`, `matches_yahoo` and `yahoo_gap`. B3 amounts are gross. `added_from_b3`: payments Yahoo was missing, added from the B3 list on the estimated ex-date (already counted in every figure) |
 | `fundamentals` | Raw Yahoo fields (for a BDR: the origin company, in US$) |
+| `official_filings` | US stocks with `SEC_USER_AGENT` set, else null: `latest_annual`, `latest_quarterly` and `latest_prospectus` (`form`, `filed`, `period_end`, `url`), `revenue` and `net_income` (`annual` and `quarter`, each with `value`, `currency`, `start`, `end`, `change` vs the same period a year earlier) |
 | `profile` | FII: `kind` (paper, brick, fund_of_funds, hybrid), `segment`, `management_style` (active or passive; not the manager's name), `nav_per_share`, `yield_on_nav_12m`, `composition`. BDR: `origin_ticker`, `usd_brl`. intl_stock: `exchange`, `fx_to_brl`. ADR of a Brazilian company: `adr_of`, `b3_ticker`. Bond ETF: `fixed_income`, `category` and, for US ones, `treasury` (`tenor`, `yield`, `fund_yield_minus_treasury`, the whole `curve`, `date`, `note`) |
 | `listing` | `first_date`, `sessions`, `recent` (true below about a year of trading: a recent IPO) |
 | `checks` | One item per criterion: `category`, `criterion`, `value`, `status`, `rule`, `source`, `note` |
@@ -49,6 +50,10 @@
 - **`yield_minus_treasury`** (US bond ETFs) is information, not a grade. The tenor is
   approximate and the fund yield looks back 12 months: give both caveats from `note`,
   and do not call a positive or negative gap good or bad.
+- **`official_filings`** are the figures the company reported to the SEC, for the period
+  between `start` and `end`; Yahoo's `fundamentals` are trailing 12 months, so the two
+  can differ. Link the filing `url`. A warning that filings were skipped only means the
+  user has not set `SEC_USER_AGENT`: mention it once at most.
 - **A deep FII discount** (P/VP below 0.75) is "attention" because the market may
   be pricing a problem the NAV does not show yet. Say what to check.
 - The **reference ranges** are rules of thumb for long-term investors, listed in

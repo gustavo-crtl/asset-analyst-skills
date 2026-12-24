@@ -56,7 +56,7 @@ Every type also gets price checks: 12-month volatility, distance from the 52-wee
         ▼
 aa.py analyze MXRF11 --out asset-reports/data/MXRF11-<date>.json
   ├─ classify   ticker → type (CVM FII list first, then suffix, then Yahoo)
-  ├─ sources    Yahoo Finance · B3 · CVM monthly FII report · Banco Central SGS · US Treasury · CoinGecko
+  ├─ sources    Yahoo Finance · B3 · CVM monthly FII report · Banco Central SGS · US Treasury · SEC EDGAR · CoinGecko
   ├─ indicators returns, moving averages, RSI, volatility, drawdown, dividends
   └─ checks     value · status (good / neutral / attention) · rule · source
         │
@@ -78,6 +78,7 @@ Scores go from 0 to 10 **per category** (valuation, profitability, debt, growth,
 | [CVM open data](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) | Official monthly FII reports: NAV per share, holders, fees, holdings |
 | [Banco Central do Brasil, SGS](https://www3.bcb.gov.br/sgspub) | Selic target (432), CDI (4389), IPCA (433, 13522), USD/BRL (10813) |
 | [US Treasury](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics) | Daily par yield curve, shown next to the yield of US bond ETFs |
+| [SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) | US stocks, only with your own `SEC_USER_AGENT`: date and link of the latest 10-K, 10-Q (or 20-F) and prospectus, plus reported revenue and net income |
 | [CoinGecko](https://www.coingecko.com) | Crypto in reais, market cap rank, all-time high |
 | [brapi.dev](https://brapi.dev) | Optional backup for B3 prices, only with your own `BRAPI_TOKEN` |
 | Web search (by the context agent) | News, material facts, FII management reports, ETF fees, tax rules, always linked |
@@ -120,7 +121,10 @@ Or from a terminal: `claude plugin marketplace add gustavo-crtl/asset-analyst-sk
 
 Requirements: **Python 3.10+** on the PATH as `python3` or `python`. Nothing else.
 
-Optional: set `BRAPI_TOKEN` to use brapi.dev as a backup source for B3 prices.
+Optional environment variables:
+
+- `BRAPI_TOKEN`: use brapi.dev as a backup source for B3 prices.
+- `SEC_USER_AGENT`: add official SEC filings to US stocks. The SEC asks automated clients to identify themselves with a name and a contact e-mail, such as `Jane Doe jane@example.com`. Use your own; without it, the analysis works as before and a warning says the filings were skipped.
 
 ### Claude Desktop chat (local MCP server)
 
@@ -182,7 +186,7 @@ CDB Banco X,,,5000,fixed_income
 ## Security and privacy
 
 - **Narrow permissions.** Each skill allows exactly one command, `python3 "<plugin>/scripts/aa.py" ...` (and `python`), plus reading the plugin's own files. Anything else, including web search, asks for your approval as usual.
-- **No secrets.** No API keys are required. The optional brapi token is read from the environment and is never written to logs or error messages.
+- **No secrets.** No API keys are required. The optional brapi token and SEC contact are read from the environment and never written to logs, cache or error messages; the contact is sent only to the SEC.
 - **Your holdings stay local.** The portfolio CSV is read on your machine; the skills are instructed never to paste holdings into web searches. Only tickers are sent to the data APIs.
 - **TLS is never disabled.** Behind an antivirus or corporate proxy that re-signs HTTPS, the scripts retry with the operating system's certificate store (or with `truststore`/`certifi` when installed) instead of skipping verification.
 - Cache files live in `${CLAUDE_PLUGIN_DATA}` (or `~/.cache/asset-analyst`): quotes for 15 minutes, CVM reports for a day.
@@ -217,7 +221,7 @@ plugins/asset-analyst/
   scripts/asset_analyst/
     net.py, cache.py                   HTTP with retries and certificate fallback, file cache
     classify.py                        ticker → asset type
-    sources/                           yahoo, b3, cvm_fii, bcb, treasury, coingecko, brapi
+    sources/                           yahoo, b3, cvm_fii, bcb, treasury, sec, coingecko, brapi
     indicators.py                      returns, averages, RSI, volatility, drawdown, dividends
     checks/                            rules per asset type + thresholds.py
     analysis.py, portfolio.py, service.py
@@ -234,7 +238,7 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 266 tests, no network
+.venv/Scripts/python -m pytest -q               # 280 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 python scripts/build_mcpb.py                    # build dist/asset-analyst-<version>.mcpb
@@ -261,7 +265,7 @@ This is an educational research tool. It does not recommend buying, selling or h
 
 ## Disclaimer
 
-Independent project, not affiliated with or endorsed by Anthropic, B3, the CVM, the Banco Central do Brasil, Yahoo, CoinGecko or brapi. Claude is a trademark of Anthropic; other names belong to their owners. Inspired by [ai-trading-claude](https://github.com/zubair-trabzada/ai-trading-claude) (MIT); the code, structure and scope here are original.
+Independent project, not affiliated with or endorsed by Anthropic, B3, the CVM, the Banco Central do Brasil, the US Treasury, the SEC, Yahoo, CoinGecko or brapi. Claude is a trademark of Anthropic; other names belong to their owners. Inspired by [ai-trading-claude](https://github.com/zubair-trabzada/ai-trading-claude) (MIT); the code, structure and scope here are original.
 
 ## License
 
@@ -312,6 +316,8 @@ As respostas saem no idioma da pergunta.
 ```
 
 Requisito: **Python 3.10+** no PATH como `python3` ou `python`.
+
+Opcional: defina `SEC_USER_AGENT` com o seu nome e e-mail (`Maria Silva maria@example.com`) para incluir os documentos oficiais da SEC nas ações dos EUA: data e link do último 10-K, 10-Q e prospecto, com receita e lucro. A SEC pede essa identificação, e o valor só é enviado a ela. Sem ele, a análise funciona como antes, com um aviso.
 
 **Chat do Claude Desktop:** as skills rodam no Claude Code. Para o chat comum do Desktop, baixe o arquivo `.mcpb` nas [releases](https://github.com/gustavo-crtl/asset-analyst-skills/releases) e abra com o Claude Desktop. É um servidor MCP local, só de leitura, com 6 ferramentas: análise, resumo rápido, comparação, dividendos, carteira e macro. A configuração manual está na seção em inglês. O servidor roda no seu computador, mas o chat vê o que as ferramentas devolvem, inclusive a carteira que você enviar.
 

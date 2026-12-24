@@ -73,7 +73,7 @@ STOCK_KINDS = (kinds.BR_STOCK, kinds.US_STOCK, kinds.INTL_STOCK, kinds.BDR)
 
 def _sources(bundle: dict) -> list[dict[str, str]]:
     found = []
-    for key in ("market", "fundamentals", "underlying", "fii_report", "b3_dividends", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi", "treasury"):
+    for key in ("market", "fundamentals", "underlying", "fii_report", "b3_dividends", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi", "treasury", "official_filings"):
         part = bundle.get(key)
         if isinstance(part, dict) and part.get("source"):
             date = part.get("as_of") or part.get("price_time") or part.get("date")
@@ -182,6 +182,7 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         "technical": technical,
         "dividends": dividends,
         "fundamentals": fundamentals if kind != kinds.BDR else (bundle.get("underlying") or fundamentals),
+        "official_filings": bundle.get("official_filings"),
         "profile": profile,
         "checks": [check.to_dict() for check in checks],
         "scores": scores(checks),

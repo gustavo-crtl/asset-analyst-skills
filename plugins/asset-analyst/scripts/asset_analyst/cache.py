@@ -61,18 +61,20 @@ class CachedFetcher:
         self.http = http
         self.cache = cache
 
-    def get(self, url: str, source: str, ttl_seconds: float, cache_key: str | None = None) -> bytes:
+    def get(self, url: str, source: str, ttl_seconds: float, cache_key: str | None = None,
+            headers: dict[str, str] | None = None) -> bytes:
         # cache_key lets callers drop volatile URL parts (such as Yahoo's crumb).
         key = cache_key or url
         cached = self.cache.get(key, ttl_seconds)
         if cached is not None:
             return cached
-        data = self.http.get(url, source)
+        data = self.http.get(url, source, headers)
         self.cache.set(key, data)
         return data
 
-    def get_json(self, url: str, source: str, ttl_seconds: float, cache_key: str | None = None):
-        data = self.get(url, source, ttl_seconds, cache_key)
+    def get_json(self, url: str, source: str, ttl_seconds: float, cache_key: str | None = None,
+                 headers: dict[str, str] | None = None):
+        data = self.get(url, source, ttl_seconds, cache_key, headers)
         try:
             return json.loads(data)
         except ValueError as error:

@@ -46,6 +46,13 @@ class FakeHttp:
         return (FIXTURES / name).read_bytes()
 
 
+@pytest.fixture(autouse=True)
+def no_personal_settings(monkeypatch):
+    """Tests never use the contact or token of whoever runs them."""
+    for name in ("SEC_USER_AGENT", "BRAPI_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def make_sources(http: FakeHttp | None = None):
     return service.build_sources(http=http or FakeHttp(), cache=Cache(enabled=False), today=TODAY)
 

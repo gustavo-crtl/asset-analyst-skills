@@ -18,6 +18,7 @@ from .sources.bcb import BcbClient
 from .sources.brapi import BrapiClient
 from .sources.coingecko import CoinGeckoClient
 from .sources.cvm_fii import CvmFiiClient
+from .sources.sec import SecClient
 from .sources.treasury import TreasuryClient
 from .sources.yahoo import YahooClient
 
@@ -46,6 +47,7 @@ class Sources:
     brapi: BrapiClient
     b3: B3Client
     treasury: TreasuryClient
+    sec: SecClient
 
 
 def build_sources(http=None, cache: Cache | None = None, today: dt.date | None = None) -> Sources:
@@ -58,6 +60,7 @@ def build_sources(http=None, cache: Cache | None = None, today: dt.date | None =
         brapi=BrapiClient(fetcher),
         b3=B3Client(fetcher),
         treasury=TreasuryClient(fetcher, today),
+        sec=SecClient(fetcher),
     )
 
 
@@ -172,6 +175,11 @@ def analyze(ticker: str, sources: Sources) -> dict[str, Any]:
         # Treasury yields play the same role for US bond ETFs, as information only.
         try:
             bundle["treasury"] = sources.treasury.curve()
+        except SourceError as error:
+            bundle["warnings"].append(str(error))
+    elif bundle["classification"]["asset_type"] == kinds.US_STOCK:
+        try:
+            bundle["official_filings"] = sources.sec.company(bundle["ticker"])
         except SourceError as error:
             bundle["warnings"].append(str(error))
     return run_analysis(bundle)
