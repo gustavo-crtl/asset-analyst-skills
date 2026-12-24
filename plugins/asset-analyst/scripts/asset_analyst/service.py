@@ -18,6 +18,7 @@ from .sources.bcb import BcbClient
 from .sources.brapi import BrapiClient
 from .sources.coingecko import CoinGeckoClient
 from .sources.cvm_fii import CvmFiiClient
+from .sources.treasury import TreasuryClient
 from .sources.yahoo import YahooClient
 
 # Fields kept from Yahoo's quoteSummary; the rest is noise for the analysis.
@@ -44,6 +45,7 @@ class Sources:
     coingecko: CoinGeckoClient
     brapi: BrapiClient
     b3: B3Client
+    treasury: TreasuryClient
 
 
 def build_sources(http=None, cache: Cache | None = None, today: dt.date | None = None) -> Sources:
@@ -55,6 +57,7 @@ def build_sources(http=None, cache: Cache | None = None, today: dt.date | None =
         coingecko=CoinGeckoClient(fetcher),
         brapi=BrapiClient(fetcher),
         b3=B3Client(fetcher),
+        treasury=TreasuryClient(fetcher, today),
     )
 
 
@@ -156,12 +159,19 @@ def _foreign_company_notes(bundle: dict, found, sources: Sources, optional) -> N
 
 def analyze(ticker: str, sources: Sources) -> dict[str, Any]:
     from .analysis import analyze as run_analysis
+    from .analysis import is_bond_fund
 
     bundle = fetch(ticker, sources)
     if bundle["classification"]["asset_type"] == kinds.FII:
         # FII yields are judged against the CDI, Brazil's risk-free benchmark.
         try:
             bundle["cdi"] = sources.bcb.latest("cdi_annual")
+        except SourceError as error:
+            bundle["warnings"].append(str(error))
+    elif bundle["classification"]["asset_type"] == kinds.US_ETF and is_bond_fund(bundle.get("fundamentals") or {}):
+        # Treasury yields play the same role for US bond ETFs, as information only.
+        try:
+            bundle["treasury"] = sources.treasury.curve()
         except SourceError as error:
             bundle["warnings"].append(str(error))
     return run_analysis(bundle)

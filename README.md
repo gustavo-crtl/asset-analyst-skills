@@ -42,7 +42,7 @@ Skills answer in the language of your request. Claude also picks them automatica
 | FII | `MXRF11`, `HGLG11` | Price over the **official NAV (CVM)**, yield vs the CDI, regularity, holders, net assets, administration fee, type (paper, brick, fund of funds, hybrid) from what the fund holds |
 | B3 ETF | `BOVA11`, `IVVB11` | Liquidity, volatility, trend; fee from the manager's site |
 | BDR | `AAPL34` | Ratios of the origin company (found automatically: AAPL34 → AAPL), BDR liquidity and dividends in reais, exchange rate |
-| US stock / ETF | `AAPL`, `SCHD`, `TFLO` | Stock ratios, or expense ratio and assets for ETFs; bond ETFs (TFLO) get a lower volatility range and no trend score |
+| US stock / ETF | `AAPL`, `SCHD`, `TFLO` | Stock ratios, or expense ratio and assets for ETFs; bond ETFs (TFLO) get a lower volatility range, no trend score and the US Treasury yield of a similar maturity (informative) |
 | Stock on another exchange | `SAP.DE`, `7203.T` | Stock ratios with their own ranges, liquidity converted to US$ |
 | Crypto | `BTC`, `ETH` | Market cap rank, distance from the all-time high, volatility |
 
@@ -56,7 +56,7 @@ Every type also gets price checks: 12-month volatility, distance from the 52-wee
         ▼
 aa.py analyze MXRF11 --out asset-reports/data/MXRF11-<date>.json
   ├─ classify   ticker → type (CVM FII list first, then suffix, then Yahoo)
-  ├─ sources    Yahoo Finance · B3 · CVM monthly FII report · Banco Central SGS · CoinGecko
+  ├─ sources    Yahoo Finance · B3 · CVM monthly FII report · Banco Central SGS · US Treasury · CoinGecko
   ├─ indicators returns, moving averages, RSI, volatility, drawdown, dividends
   └─ checks     value · status (good / neutral / attention) · rule · source
         │
@@ -77,6 +77,7 @@ Scores go from 0 to 10 **per category** (valuation, profitability, debt, growth,
 | [B3, listed companies](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/empresas-listadas.htm) (public endpoints) | Official cash payments of the last 12 months by type (dividend, JCP, FII income, amortization), record date, payments announced but not yet paid, bonus shares and splits; also fills payments missing from Yahoo's history and cross-checks the 12-month total |
 | [CVM open data](https://dados.cvm.gov.br/dataset/fii-doc-inf_mensal) | Official monthly FII reports: NAV per share, holders, fees, holdings |
 | [Banco Central do Brasil, SGS](https://www3.bcb.gov.br/sgspub) | Selic target (432), CDI (4389), IPCA (433, 13522), USD/BRL (10813) |
+| [US Treasury](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics) | Daily par yield curve, shown next to the yield of US bond ETFs |
 | [CoinGecko](https://www.coingecko.com) | Crypto in reais, market cap rank, all-time high |
 | [brapi.dev](https://brapi.dev) | Optional backup for B3 prices, only with your own `BRAPI_TOKEN` |
 | Web search (by the context agent) | News, material facts, FII management reports, ETF fees, tax rules, always linked |
@@ -216,7 +217,7 @@ plugins/asset-analyst/
   scripts/asset_analyst/
     net.py, cache.py                   HTTP with retries and certificate fallback, file cache
     classify.py                        ticker → asset type
-    sources/                           yahoo, cvm_fii, bcb, coingecko, brapi
+    sources/                           yahoo, b3, cvm_fii, bcb, treasury, coingecko, brapi
     indicators.py                      returns, averages, RSI, volatility, drawdown, dividends
     checks/                            rules per asset type + thresholds.py
     analysis.py, portfolio.py, service.py
@@ -233,7 +234,7 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 250 tests, no network
+.venv/Scripts/python -m pytest -q               # 266 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 python scripts/build_mcpb.py                    # build dist/asset-analyst-<version>.mcpb
@@ -248,6 +249,7 @@ claude plugin validate .                        # check the marketplace and plug
 - Vacancy, tenants and defaults of FIIs are not in any free API: the context agent looks them up in management reports and marks them as qualitative.
 - B3 ETF fees are not published by the data sources; the context agent looks them up.
 - Balance-sheet data from the CVM (DFP/ITR) is not used yet.
+- The Treasury maturity shown next to a bond ETF is approximate: it comes from the fund category, and "Long Government" covers both 7-10 and 20+ year funds.
 - Crypto prices are dated in UTC.
 - Stocks outside the US use Yahoo's suffixes (`SAP.DE`, `7203.T`, `SHOP.TO`). In the portfolio, the dollar comes from the Banco Central; other currencies (EUR, JPY, GBP...) come from Yahoo's currency pairs.
 - For ADRs of Brazilian companies (PBR, VALE, ITUB), Yahoo's dividend history differs from the B3 listing; the report points to the B3 ticker. Per-share figures of foreign companies listed in the US (ASML) can mix currencies; an implausible P/VP is not rated.
@@ -299,6 +301,7 @@ As respostas saem no idioma da pergunta.
 - **Ações de fora do Brasil:** ações de outras bolsas (`SAP.DE`, `7203.T`) usam faixas próprias e, na carteira, são convertidas para reais. ADRs de empresas brasileiras (PBR, VALE) indicam o ticker da B3. Ações com menos de 60 pregões (IPO recente) não recebem nota de risco de preço.
 - **Proventos da B3:** a lista oficial separa dividendo de JCP, mostra os pagamentos já anunciados e completa os pagamentos que faltam no histórico do Yahoo (com ajuste de bonificações e desdobramentos). Os retornos aparecem como variação do preço e como retorno total, com os proventos reinvestidos, como a "cotação ajustada". Para conferir à mão, use um site como o Investidor10: ele não entra no código, por não ter API pública.
 - **Magic Number e meta de renda:** usa o último provento quando os pagamentos são regulares e a média de 12 meses quando não são (um banco que paga JCP mensal pequeno e extras grandes enganaria a conta).
+- **ETFs de renda fixa dos EUA:** o rendimento aparece ao lado do juro do Tesouro americano de prazo parecido, só como informação, sem nota. O prazo é aproximado, pela categoria do fundo.
 - **IR:** as regras não ficam fixas no código. Quando você escreve em português, o agente de contexto confirma os temas em fontes oficiais e cita o link.
 
 ### Instalação

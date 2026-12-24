@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "asset-analyst",
   "display_name": "Asset Analyst",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Real market data for B3, US and international assets and crypto, with cited sources. Educational: no buy or sell calls.",
   "author": { "name": "Gustavo Juvencio", "url": "https://gustavojuvencio.com" },
   "repository": { "type": "git", "url": "https://github.com/gustavo-crtl/asset-analyst-skills" },

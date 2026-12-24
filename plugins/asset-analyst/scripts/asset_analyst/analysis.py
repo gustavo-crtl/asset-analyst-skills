@@ -15,7 +15,7 @@ from .checks import thresholds as limits
 from .checks.base import scores
 from .checks.crypto import crypto_checks
 from .checks.fii import fii_checks, fii_profile
-from .checks.funds import etf_checks
+from .checks.funds import etf_checks, treasury_check, treasury_reference
 from .checks.price import liquidity_check, price_checks
 from .checks.stocks import stock_checks
 
@@ -52,7 +52,6 @@ CONTEXT_TOPICS = {
     # Replaces the US_ETF list when the ETF holds bonds (TFLO, BND, TLT).
     "bond_etf": [
         "duration (sensitivity to interest rates) and credit quality of the holdings",
-        "current yield of comparable US Treasury bills or bonds",
         "dividend withholding for non-US investors",
     ],
     kinds.CRYPTO: ["regulatory and security news", "protocol events (upgrades, unlocks, halvings)"],
@@ -74,7 +73,7 @@ STOCK_KINDS = (kinds.BR_STOCK, kinds.US_STOCK, kinds.INTL_STOCK, kinds.BDR)
 
 def _sources(bundle: dict) -> list[dict[str, str]]:
     found = []
-    for key in ("market", "fundamentals", "underlying", "fii_report", "b3_dividends", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi"):
+    for key in ("market", "fundamentals", "underlying", "fii_report", "b3_dividends", "fx_usd_brl", "fx_local_brl", "adr", "crypto_market", "cdi", "treasury"):
         part = bundle.get(key)
         if isinstance(part, dict) and part.get("source"):
             date = part.get("as_of") or part.get("price_time") or part.get("date")
@@ -141,6 +140,9 @@ def analyze(bundle: dict[str, Any]) -> dict[str, Any]:
         if bond:
             profile = {"fixed_income": True, "category": fundamentals.get("category")}
             _bond_trend_is_info(checks)
+            if bundle.get("treasury"):
+                profile["treasury"] = treasury_reference(fundamentals.get("category"), dividends, bundle["treasury"])
+                checks.append(treasury_check(profile["treasury"]))
     elif is_crypto:
         checks += crypto_checks(bundle.get("crypto_market"))
         checks += price_checks(technical, "crypto", price_source)
