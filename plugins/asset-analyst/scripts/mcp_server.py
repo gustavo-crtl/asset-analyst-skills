@@ -101,7 +101,8 @@ TOOLS: dict[str, tuple[str, str, dict, Callable[[dict, Any], dict]]] = {
     "portfolio": (
         "Portfolio review",
         "Allocation, concentration, projected income and gain of a CSV of holdings. Columns: ticker, quantity, average_price, "
-        "manual_value, type (Portuguese names also work). Send the file path or the CSV text, not both.",
+        "manual_value, type (Portuguese names also work). Rows without a ticker, such as a CDB, use manual_value in BRL and the "
+        "type fixed_income, cash or other; leave type blank for tickers. Send the file path or the CSV text, not both.",
         _object({
             "csv_path": {"type": "string", "description": "Full path of a .csv file on this computer"},
             "csv_text": {"type": "string", "maxLength": 200000, "description": "The CSV itself, header included"},

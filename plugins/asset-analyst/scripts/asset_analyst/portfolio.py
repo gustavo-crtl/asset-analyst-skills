@@ -34,6 +34,7 @@ HEADER_ALIASES = {
     "type": "type", "tipo": "type",
 }
 MANUAL_TYPES = frozenset({"fixed_income", "cash", "other"})
+TYPE_ALIASES = {"renda fixa": "fixed_income", "renda_fixa": "fixed_income", "caixa": "cash", "outros": "other", "outro": "other"}
 
 
 class PortfolioError(ValueError):
@@ -65,6 +66,11 @@ def _number(text: str | None, decimal_comma: bool) -> float | None:
         raise PortfolioError(f"not a number: {text!r}") from error
 
 
+def _manual_type(text: str | None) -> str | None:
+    name = (text or "").strip().lower()
+    return TYPE_ALIASES.get(name, name) or None
+
+
 def parse_csv(text: str) -> list[Holding]:
     text = text.lstrip("﻿")  # Excel adds a byte order mark
     first_line = text.splitlines()[0] if text.strip() else ""
@@ -87,7 +93,7 @@ def parse_csv(text: str) -> list[Holding]:
                 quantity=_number(values.get("quantity"), decimal_comma),
                 average_price=_number(values.get("average_price"), decimal_comma),
                 manual_value=_number(values.get("manual_value"), decimal_comma),
-                manual_type=(values.get("type") or "").strip().lower() or None,
+                manual_type=_manual_type(values.get("type")),
             )
         except PortfolioError as error:
             raise PortfolioError(f"line {line_number}: {error}") from None

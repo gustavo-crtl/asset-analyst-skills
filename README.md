@@ -238,7 +238,7 @@ docs/demo.gif
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install pytest      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m pytest -q               # 280 tests, no network
+.venv/Scripts/python -m pytest -q               # 281 tests, no network
 python scripts/record_fixtures.py               # refresh the recorded answers (needs network)
 python scripts/record_fixtures.py --add TICKER   # record one more ticker, keeping the others
 python scripts/build_mcpb.py                    # build dist/asset-analyst-<version>.mcpb

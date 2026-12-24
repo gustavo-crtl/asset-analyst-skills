@@ -116,3 +116,10 @@ def test_monthly_payment_estimate():
     assert indicators.monthly_payment_estimate(regular) == (0.11, "last monthly payment")
     assert indicators.monthly_payment_estimate(irregular) == (0.25, "12-month average")
     assert indicators.monthly_payment_estimate({"total_12m": 0}) == (None, None)
+
+
+def test_manual_types_accept_portuguese_names():
+    from asset_analyst.portfolio import parse_csv
+
+    holdings = parse_csv("ativo;valor;tipo\nCDB;5000;Renda fixa\nReserva;1000;caixa\n")
+    assert [holding.manual_type for holding in holdings] == ["fixed_income", "cash"]
